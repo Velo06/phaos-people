@@ -15,102 +15,105 @@ class OnboardingController extends Controller
     private const SECONDES_PAR_QUESTION = 10;
 
     public function index(Request $request)
-    {
-        $user = auth()->user();
-        $idPersonnel = (int) ($user->id_personnel ?? 0);
+{
+    $user = auth()->user();
+    $idPersonnel = (int) ($user->id_personnel ?? 0);
 
-        if (!$idPersonnel) {
-            abort(403, 'Aucun dossier collaborateur rattaché à ce compte.');
-        }
-
-        $etapes = EtapeOnboarding::with([
-            'documentsOnboarding.typeDoc',
-            'documentsOnboarding.supports',
-            'questions.reponses',
-        ])
-            ->orderBy('id')
-            ->get();
-
-        $tentativesParEtape = OnboardingCollaborateur::where('id_personnel', $idPersonnel)
-            ->orderByDesc('date_heure')
-            ->get()
-            ->groupBy('id_etape_onboarding');
-
-        // Déterminer quelles étapes sont débloquées séquentiellement
-        $etapePrecedenteValidee = true;
-        $parcours = [];
-
-        foreach ($etapes as $index => $etape) {
-            $historique = $tentativesParEtape->get($etape->id, collect());
-            $estValidee = $historique->contains(fn ($t) => (bool) $t->valide);
-            $derniereTentative = $historique->first();
-
-            $estDebloquee = ($index === 0) ? true : $etapePrecedenteValidee;
-
-            // On ne renvoie pas les points/notes des réponses avant soumission pour éviter la triche
-            $questions = $etape->questions->map(function ($q) {
-                return [
-                    'id' => $q->id,
-                    'question' => $q->question,
-                    'reponses' => $q->reponses->map(fn ($r) => [
-                        'id' => $r->id,
-                        'reponse' => $r->reponse,
-                    ])->values(),
-                ];
-            })->values();
-
-            $points = $etape->documentsOnboarding->map(function ($doc) {
-                return [
-                    'id' => $doc->id,
-                    'titre' => $doc->typeDoc?->titre ?? 'Point',
-                    'description' => $doc->typeDoc?->description ?? '',
-                    'supports' => $doc->supports->map(fn ($s) => [
-                        'id' => $s->id,
-                        'support' => $s->support,
-                    ])->values(),
-                ];
-            })->values();
-
-            $parcours[] = [
-                'id' => $etape->id,
-                'libelle' => $etape->libelle,
-                'moyenne_debloquee' => (float) $etape->moyenne_debloquee,
-                'est_debloquee' => $estDebloquee,
-                'est_validee' => $estValidee,
-                'peut_repasser_quizz' => $estDebloquee && !$estValidee && $questions->count() > 0,
-                'duree_quizz_secondes' => $questions->count() * self::SECONDES_PAR_QUESTION,
-                'secondes_par_question' => self::SECONDES_PAR_QUESTION,
-                'derniere_tentative' => $derniereTentative ? [
-                    'score' => (int) $derniereTentative->score,
-                    'valide' => (bool) $derniereTentative->valide,
-                    'date_heure' => $derniereTentative->date_heure,
-                ] : null,
-                'points' => $points,
-                'questions' => $questions,
-            ];
-
-            $etapePrecedenteValidee = $estValidee;
-        }
-
-        $etapeActiveId = (int) $request->input('etape', 0);
-        if (!$etapeActiveId) {
-            $premiereNonValidee = collect($parcours)->first(fn ($e) => $e['est_debloquee'] && !$e['est_validee']);
-            $etapeActiveId = $premiereNonValidee['id'] ?? ($parcours[0]['id'] ?? null);
-        }
-
-        $valideesCount = collect($parcours)->where('est_validee', true)->count();
-        $totalCount = count($parcours);
-
-        return Inertia::render('Onboarding/Index', [
-            'parcours' => $parcours,
-            'etapeActiveId' => $etapeActiveId,
-            'progression' => [
-                'validees' => $valideesCount,
-                'total' => $totalCount,
-                'pourcentage' => $totalCount > 0 ? round(($valideesCount / $totalCount) * 100) : 0,
-            ],
-        ]);
+    if (!$idPersonnel) {
+        abort(403, 'Aucun dossier collaborateur rattaché à ce compte.');
     }
+
+    $etapes = EtapeOnboarding::with([
+        'documentsOnboarding' => fn ($q) => $q->orderBy('id'),
+        'documentsOnboarding.typeDoc',
+        'documentsOnboarding.supports' => fn ($q) => $q->orderBy('id'),
+        'questions' => fn ($q) => $q->orderBy('id'),
+        'questions.reponses' => fn ($q) => $q->orderBy('id'),
+    ])
+        ->orderBy('ordre')
+        ->orderBy('id')
+        ->get();
+
+    $tentativesParEtape = OnboardingCollaborateur::where('id_personnel', $idPersonnel)
+        ->orderByDesc('date_heure')
+        ->orderByDesc('id')
+        ->get()
+        ->groupBy('id_etape_onboarding');
+
+    $etapePrecedenteValidee = true;
+    $parcours = [];
+
+    foreach ($etapes as $index => $etape) {
+        $historique = $tentativesParEtape->get($etape->id, collect());
+        $estValidee = $historique->contains(fn ($t) => (bool) $t->valide);
+        $derniereTentative = $historique->first();
+
+        $estDebloquee = ($index === 0) ? true : $etapePrecedenteValidee;
+
+        $questions = $etape->questions->map(function ($q) {
+            return [
+                'id' => $q->id,
+                'question' => $q->question,
+                'duree_secondes' => (int) ($q->duree_secondes ?? 10),
+                'reponses' => $q->reponses->map(fn ($r) => [
+                    'id' => $r->id,
+                    'reponse' => $r->reponse,
+                ])->values(),
+            ];
+        })->values();
+
+        $points = $etape->documentsOnboarding->map(function ($doc) {
+            return [
+                'id' => $doc->id,
+                'titre' => $doc->typeDoc?->titre ?? 'Point',
+                'description' => $doc->typeDoc?->description ?? '',
+                'supports' => $doc->supports->map(fn ($s) => [
+                    'id' => $s->id,
+                    'support' => $s->support,
+                ])->values(),
+            ];
+        })->values();
+
+        $parcours[] = [
+            'id' => $etape->id,
+            'ordre' => (int) ($etape->ordre ?? ($index + 1)),
+            'libelle' => $etape->libelle,
+            'moyenne_debloquee' => (float) $etape->moyenne_debloquee,
+            'est_debloquee' => $estDebloquee,
+            'est_validee' => $estValidee,
+            'peut_repasser_quizz' => $estDebloquee && !$estValidee && $questions->count() > 0,
+            'duree_quizz_secondes' => (int) $questions->sum('duree_secondes'),
+            'derniere_tentative' => $derniereTentative ? [
+                'score' => (int) $derniereTentative->score,
+                'valide' => (bool) $derniereTentative->valide,
+                'date_heure' => $derniereTentative->date_heure,
+            ] : null,
+            'points' => $points,
+            'questions' => $questions,
+        ];
+
+        $etapePrecedenteValidee = $estValidee;
+    }
+
+    $etapeActiveId = (int) $request->input('etape', 0);
+    if (!$etapeActiveId) {
+        $premiereNonValidee = collect($parcours)->first(fn ($e) => $e['est_debloquee'] && !$e['est_validee']);
+        $etapeActiveId = $premiereNonValidee['id'] ?? ($parcours[0]['id'] ?? null);
+    }
+
+    $valideesCount = collect($parcours)->where('est_validee', true)->count();
+    $totalCount = count($parcours);
+
+    return Inertia::render('Onboarding/Index', [
+        'parcours' => $parcours,
+        'etapeActiveId' => $etapeActiveId,
+        'progression' => [
+            'validees' => $valideesCount,
+            'total' => $totalCount,
+            'pourcentage' => $totalCount > 0 ? round(($valideesCount / $totalCount) * 100) : 0,
+        ],
+    ]);
+}
 
     public function soumettreQuizz(Request $request, $idEtape)
 {
@@ -121,10 +124,13 @@ class OnboardingController extends Controller
         abort(403, 'Aucun dossier collaborateur rattaché à ce compte.');
     }
 
-    $etape = EtapeOnboarding::with('questions.reponses')->findOrFail((int) $idEtape);
+    $etape = EtapeOnboarding::with(['questions.reponses'])->findOrFail((int) $idEtape);
 
-    // Vérifier que les étapes précédentes sont validées
-    $etapesPrecedentes = EtapeOnboarding::where('id', '<', $etape->id)->orderBy('id')->pluck('id');
+    // 1. Vérifier que les étapes précédentes (selon l'ordre) sont validées
+    $etapesPrecedentes = EtapeOnboarding::where('ordre', '<', $etape->ordre)
+        ->orderBy('ordre')
+        ->pluck('id');
+
     foreach ($etapesPrecedentes as $idPrec) {
         $precValidee = OnboardingCollaborateur::where('id_personnel', $idPersonnel)
             ->where('id_etape_onboarding', $idPrec)
@@ -136,7 +142,7 @@ class OnboardingController extends Controller
         }
     }
 
-    // Si l'étape est déjà validée, le quizz n'a plus à être repassé
+    // 2. Si l'étape est déjà validée, plus besoin de repasser le quizz
     $dejaValidee = OnboardingCollaborateur::where('id_personnel', $idPersonnel)
         ->where('id_etape_onboarding', $etape->id)
         ->where('valide', true)
@@ -146,8 +152,27 @@ class OnboardingController extends Controller
         return back()->with('success', 'Cette étape est déjà validée. Les supports restent consultables.');
     }
 
-    $reponsesSoumises = $request->input('reponses', []);
-    $expirees = $request->input('expirees', []);
+    $validated = $request->validate([
+        'reponses' => 'nullable|array',
+        'expirees' => 'nullable|array',
+    ]);
+
+    $reponsesSoumises = $validated['reponses'] ?? [];
+    $expirees = $validated['expirees'] ?? [];
+
+    // 3. Vérification anti-triche globale sur la durée totale des questions de l'étape
+    $sessionKey = "onboarding_quizz_debut_{$idPersonnel}_{$etape->id}";
+    $debutQuizz = session()->pull($sessionKey);
+    $dureeTotaleMax = (int) $etape->questions->sum(fn ($q) => (int) ($q->duree_secondes ?? 10));
+    $tempsDepasseGlobalement = false;
+
+    if ($debutQuizz && $dureeTotaleMax > 0) {
+        $ecouleSecondes = now()->diffInSeconds($debutQuizz);
+        // Marge de tolérance de 5 secondes pour les transitions réseau
+        if ($ecouleSecondes > ($dureeTotaleMax + 5)) {
+            $tempsDepasseGlobalement = true;
+        }
+    }
 
     $pointsObtenus = 0;
     $pointsMax = 0;
@@ -156,13 +181,17 @@ class OnboardingController extends Controller
         $maxQuestion = (int) ($question->reponses->max('note') ?? 0);
         $pointsMax += $maxQuestion;
 
-        // Si la question a expiré (temps écoulé), son score vaut 0
-        $estExpiree = !empty($expirees[$question->id]) || !empty($expirees[(string) $question->id]);
+        // Si le temps de la question a expiré ou si la durée globale est dépassée -> 0 point
+        $estExpiree = $tempsDepasseGlobalement
+            || !empty($expirees[$question->id])
+            || !empty($expirees[(string) $question->id]);
+
         if ($estExpiree) {
             continue;
         }
 
         $idReponseChoisie = $reponsesSoumises[$question->id] ?? $reponsesSoumises[(string) $question->id] ?? null;
+
         if (!is_null($idReponseChoisie) && $idReponseChoisie !== '') {
             $reponseChoisie = $question->reponses->firstWhere('id', (int) $idReponseChoisie);
             if ($reponseChoisie) {
@@ -171,7 +200,7 @@ class OnboardingController extends Controller
         }
     }
 
-    // Moyenne ramenée sur 10 pour comparer avec moyenne_debloquee (note /10)
+    // Ramener la note sur 10 pour comparer à moyenne_debloquee (note /10)
     $noteSur10 = $pointsMax > 0
         ? round(($pointsObtenus / $pointsMax) * 10, 2)
         : 10.0;

@@ -45,7 +45,7 @@ class RhOnboardingController extends Controller
             'questions' => fn ($q) => $q->orderBy('id'),
             'questions.reponses' => fn ($q) => $q->orderBy('id'),
         ])
-            ->orderBy('id')
+            ->orderBy('ordre')
             ->get();
 
         $etapeActiveId = (int) $request->input('etape', $etapes->first()?->id ?? 0);
@@ -58,48 +58,89 @@ class RhOnboardingController extends Controller
 
     // ==================== ÉTAPES ====================
 
-    public function storeEtape(Request $request)
-    {
-        $this->verifierRh();
+    // Dans RhOnboardingController.php
 
-        $validated = $request->validate([
-            'libelle' => 'required|string|max:150|unique:etape_onboarding,libelle',
-            'moyenne_debloquee' => 'required|numeric|min:5|max:9.9',
-        ]);
+public function storeEtape(Request $request)
+{
+    $this->verifierRh();
 
-        $etape = EtapeOnboarding::create([
+    $prochainOrdre = (int) EtapeOnboarding::max('ordre') + 1;
+
+    $validated = $request->validate([
+        'libelle' => 'required|string|max:150|unique:etape_onboarding,libelle',
+        'moyenne_debloquee' => 'required|numeric|min:5|max:9.9',
+        'ordre' => 'nullable|integer|min:1',
+    ]);
+
+    $ordreCible = isset($validated['ordre']) && (int) $validated['ordre'] > 0
+        ? (int) $validated['ordre']
+        : $prochainOrdre;
+
+    $etape = DB::transaction(function () use ($validated, $ordreCible) {
+        // Si l'ordre existe déjà, on décale d'un cran les étapes à partir de cet ordre
+        $ordreExiste = EtapeOnboarding::where('ordre', $ordreCible)->exists();
+        if ($ordreExiste) {
+            EtapeOnboarding::where('ordre', '>=', $ordreCible)
+                ->orderByDesc('ordre')
+                ->increment('ordre');
+        }
+
+        return EtapeOnboarding::create([
             'libelle' => trim($validated['libelle']),
             'moyenne_debloquee' => round((float) $validated['moyenne_debloquee'], 1),
+            'ordre' => $ordreCible,
         ]);
+    });
 
-        return redirect()
-            ->route('rh.onboarding.index', ['etape' => $etape->id])
-            ->with('success', 'Étape d\'onboarding créée avec succès.');
-    }
+    return redirect()
+        ->route('rh.onboarding.index', ['etape' => $etape->id])
+        ->with('success', "Étape créée à l'ordre {$etape->ordre}.");
+}
 
-    public function updateEtape(Request $request, $id)
-    {
-        $this->verifierRh();
+public function updateEtape(Request $request, $id)
+{
+    $this->verifierRh();
 
-        $etape = EtapeOnboarding::findOrFail((int) $id);
+    $etape = EtapeOnboarding::findOrFail((int) $id);
 
-        $validated = $request->validate([
-            'libelle' => [
-                'required',
-                'string',
-                'max:150',
-                Rule::unique('etape_onboarding', 'libelle')->ignore($etape->id),
-            ],
-            'moyenne_debloquee' => 'required|numeric|min:5|max:9.9',
-        ]);
+    $validated = $request->validate([
+        'libelle' => [
+            'required',
+            'string',
+            'max:150',
+            Rule::unique('etape_onboarding', 'libelle')->ignore($etape->id),
+        ],
+        'moyenne_debloquee' => 'required|numeric|min:5|max:9.9',
+        'ordre' => 'required|integer|min:1',
+    ]);
+
+    $nouvelOrdre = (int) $validated['ordre'];
+
+    DB::transaction(function () use ($etape, $validated, $nouvelOrdre) {
+        $ancienOrdre = (int) $etape->ordre;
+
+        if ($nouvelOrdre !== $ancienOrdre) {
+            $conflit = EtapeOnboarding::where('id', '!=', $etape->id)
+                ->where('ordre', $nouvelOrdre)
+                ->exists();
+
+            if ($conflit) {
+                EtapeOnboarding::where('id', '!=', $etape->id)
+                    ->where('ordre', '>=', $nouvelOrdre)
+                    ->orderByDesc('ordre')
+                    ->increment('ordre');
+            }
+        }
 
         $etape->update([
             'libelle' => trim($validated['libelle']),
             'moyenne_debloquee' => round((float) $validated['moyenne_debloquee'], 1),
+            'ordre' => $nouvelOrdre,
         ]);
+    });
 
-        return back()->with('success', 'Étape mise à jour avec succès.');
-    }
+    return back()->with('success', 'Étape mise à jour avec succès.');
+}
 
     public function destroyEtape($id)
     {
