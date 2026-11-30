@@ -14,6 +14,7 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
         heure_debut: '',
         heure_fin: '',
         id_interim: '',
+        passation: '',
         motif: '',
         piece_jointe: null,
     });
@@ -261,23 +262,40 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                         </div>
                     )}
 
-                    {/* Intérim */}
-                    <div>
-                        <label className="phaos-label">
-                            Collègue assurant l'intérim {isRegularisation ? '*' : '(Optionnel)'}
-                        </label>
-                        <select
-                            className="phaos-input"
-                            value={data.id_interim}
-                            onChange={e => setData('id_interim', e.target.value)}
-                            required={isRegularisation}
-                        >
-                            <option value="">-- Aucun intérimaire désigné --</option>
-                            {collegues.map(c => (
-                                <option key={c.id} value={c.id}>{c.prenom} {c.nom}</option>
-                            ))}
-                        </select>
-                        {errors.id_interim && <span className="text-xs text-red-500">{errors.id_interim}</span>}
+                    {/* Intérim & Passation */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label className="phaos-label">
+                                Collègue assurant l'intérim {isRegularisation ? '*' : '(Optionnel)'}
+                            </label>
+                            <select
+                                className="phaos-input"
+                                value={data.id_interim}
+                                onChange={e => setData('id_interim', e.target.value)}
+                                required={isRegularisation}
+                            >
+                                <option value="">-- Aucun intérimaire désigné --</option>
+                                {collegues.map(c => (
+                                    <option key={c.id} value={c.id}>{c.prenom} {c.nom}</option>
+                                ))}
+                            </select>
+                            {errors.id_interim && <span className="text-xs text-red-500">{errors.id_interim}</span>}
+                        </div>
+
+                        <div>
+                            <label className="phaos-label">
+                                Passation
+                            </label>
+                            <input
+                                type="text"
+                                maxLength={255}
+                                className="phaos-input"
+                                value={data.passation}
+                                onChange={e => setData('passation', e.target.value)}
+                                placeholder="Ex. Suivi dossier audit X, relance client Y..."
+                            />
+                            {errors.passation && <span className="text-xs text-red-500">{errors.passation}</span>}
+                        </div>
                     </div>
 
                     {/* Motif */}

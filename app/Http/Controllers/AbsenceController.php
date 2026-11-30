@@ -53,6 +53,7 @@ class AbsenceController extends Controller
             'date_debut' => 'required|date',
             'date_fin' => 'required|date|after_or_equal:date_debut',
             'id_interim' => 'nullable|exists:personnel,id',
+            'passation' => 'nullable|string|max:255',
         ];
 
         if ($typeAbsence->code === 'CONGE') {
@@ -119,6 +120,7 @@ class AbsenceController extends Controller
                 'nombre_jours' => $nbJours,
                 'hors_delai' => $horsDelai,
                 'id_interim' => $validated['id_interim'] ?? null,
+                'passation' => $validated['passation'] ?? null,
                 'id_statut' => $statutInitial->id,
                 'motif' => $validated['motif'] ?? null,
                 'piece_jointe' => $cheminPj,
