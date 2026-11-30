@@ -8,6 +8,11 @@ class ReponseQuizz extends Model
 {
     protected $table = 'reponse_quizz';
     public $timestamps = false;
+    protected $fillable = [
+        'id_question',
+        'reponse',
+        'note'
+    ];
 
     public function question(): BelongsTo
     {

@@ -10,6 +10,7 @@ use App\Http\Controllers\DossierCollaborateurController;
 use App\Http\Controllers\ModeleDocumentController;
 use App\Http\Controllers\CompteCollaborateurController;
 use App\Http\Controllers\OnboardingController;
+use App\Http\Controllers\RhOnboardingController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -103,6 +104,42 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
     Route::post('/onboarding/etapes/{idEtape}/quizz', [OnboardingController::class, 'soumettreQuizz'])
         ->name('onboarding.quizz.soumettre');
+});
+
+Route::middleware(['auth'])->group(function () {
+    // Page principale de gestion RH de l'onboarding
+    Route::get('/rh/onboarding', [RhOnboardingController::class, 'index'])
+        ->name('rh.onboarding.index');
+
+    // Étapes d'onboarding
+    Route::post('/rh/onboarding/etapes', [RhOnboardingController::class, 'storeEtape'])
+        ->name('rh.onboarding.etapes.store');
+    Route::put('/rh/onboarding/etapes/{id}', [RhOnboardingController::class, 'updateEtape'])
+        ->name('rh.onboarding.etapes.update');
+    Route::delete('/rh/onboarding/etapes/{id}', [RhOnboardingController::class, 'destroyEtape'])
+        ->name('rh.onboarding.etapes.destroy');
+
+    // Points / Thématiques (type_docs + liaison document_onboarding + supports support_docs)
+    Route::post('/rh/onboarding/etapes/{idEtape}/points', [RhOnboardingController::class, 'storePoint'])
+        ->name('rh.onboarding.points.store');
+    Route::put('/rh/onboarding/points/{idDocument}', [RhOnboardingController::class, 'updatePoint'])
+        ->name('rh.onboarding.points.update');
+    Route::delete('/rh/onboarding/points/{idDocument}', [RhOnboardingController::class, 'destroyPoint'])
+        ->name('rh.onboarding.points.destroy');
+
+    // Supports individuels (fichier uploadé ou lien externe)
+    Route::post('/rh/onboarding/points/{idDocument}/supports', [RhOnboardingController::class, 'storeSupport'])
+        ->name('rh.onboarding.supports.store');
+    Route::delete('/rh/onboarding/supports/{idSupport}', [RhOnboardingController::class, 'destroySupport'])
+        ->name('rh.onboarding.supports.destroy');
+
+    // Questions & Réponses de Quizz (avec duree_secondes)
+    Route::post('/rh/onboarding/etapes/{idEtape}/questions', [RhOnboardingController::class, 'storeQuestion'])
+        ->name('rh.onboarding.questions.store');
+    Route::put('/rh/onboarding/questions/{idQuestion}', [RhOnboardingController::class, 'updateQuestion'])
+        ->name('rh.onboarding.questions.update');
+    Route::delete('/rh/onboarding/questions/{idQuestion}', [RhOnboardingController::class, 'destroyQuestion'])
+        ->name('rh.onboarding.questions.destroy');
 });
 
 require __DIR__.'/auth.php';

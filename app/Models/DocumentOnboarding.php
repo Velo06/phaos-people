@@ -10,6 +10,10 @@ class DocumentOnboarding extends Model
 {
     protected $table = 'document_onboarding';
     public $timestamps = false;
+    protected $fillable = [
+        'id_type',
+        'id_etape',
+    ];
 
     public function typeDoc(): BelongsTo
     {

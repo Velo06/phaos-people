@@ -10,6 +10,11 @@ class QuestionQuizz extends Model
 {
     protected $table = 'question_quizz';
     public $timestamps = false;
+    protected $fillable = [
+        'id_etape_onboarding',
+        'question',
+        'duree_secondes'
+    ];
 
     public function reponses(): HasMany
     {

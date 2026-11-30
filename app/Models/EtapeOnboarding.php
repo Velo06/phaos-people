@@ -10,6 +10,12 @@ class EtapeOnboarding extends Model
     protected $table = 'etape_onboarding';
     public $timestamps = false;
 
+    protected $fillable = [
+        'libelle',
+        'moyenne_debloquee',
+        'ordre'
+    ];
+
     public function questions(): HasMany
     {
         return $this->hasMany(QuestionQuizz::class, 'id_etape_onboarding');

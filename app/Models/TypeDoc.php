@@ -8,6 +8,10 @@ class TypeDoc extends Model
 {
     protected $table = 'type_docs';
     public $timestamps = false;
+    protected $fillable =[
+        'titre',
+        'description'
+    ];
 
     public function docOnboarding(): HasMany
     {
