@@ -48,15 +48,15 @@ const Sidebar = React.memo(({ authUser }) => {
                     </Link>
 
                     {/* Section Onboarding & Academy */}
-                    {/* <div className="pt-2">
-                        <div className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
+                    <div className="pt-2">
+                        {/* <div className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
                             ONBOARDING
-                        </div>
-                        <Link href="/onboarding/formation" className={getLinkClass('/onboarding/formation')}>
+                        </div> */}
+                        <Link href="/onboarding" className={getLinkClass('/onboarding')}>
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-                            <span>Formation</span>
+                            <span>ONBOARDING</span>
                         </Link>
-                    </div> */}
+                    </div>
 
                     {/* Section Congés */}
                     {/* <div className="pt-2">
@@ -90,10 +90,10 @@ const Sidebar = React.memo(({ authUser }) => {
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
                                 <span>Collaborateurs</span>
                             </Link>
-                            {/* <Link href="/rh/documents-onboarding" className={getLinkClass('/rh/documents-onboarding')}>
+                            <Link href="/rh/onboarding" className={getLinkClass('/rh/onboarding')}>
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                                 <span>Docs Onboarding</span>
-                            </Link> */}
+                            </Link>
                             <Link href="/rh/comptes-collaborateurs" className={getLinkClass('/rh/comptes-collaborateurs')}>
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                                 <span>Comptes Collaborateurs</span>
