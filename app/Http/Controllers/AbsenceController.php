@@ -78,21 +78,20 @@ class AbsenceController extends Controller
 
         $validated = $request->validate($rules);
 
-        // 2. Calcul de la durée et vérification du délai (uniquement pour les congés)
+        // 2. Calcul de la durée et détection d'un éventuel dépassement de délai (non bloquant)
         $debut = Carbon::parse($validated['date_debut']);
         $fin = Carbon::parse($validated['date_fin']);
         $nbJours = $debut->diffInDays($fin) + 1;
+        $horsDelai = false;
 
         if ($typeAbsence->code === 'CONGE') {
             $joursAvantDepart = Carbon::today()->diffInDays($debut, false);
-            $regles = config('conges.delais_prevenance');
+            $regles = config('conges.delais_prevenance') ?? [];
 
             foreach ($regles as $regle) {
                 if ($nbJours <= $regle['max_jours']) {
                     if ($joursAvantDepart < $regle['preavis_jours']) {
-                        throw ValidationException::withMessages([
-                            'date_debut' => "Délai non respecté : il faut poser la demande au moins {$regle['label']}.",
-                        ]);
+                        $horsDelai = true;
                     }
                     break;
                 }
@@ -100,7 +99,7 @@ class AbsenceController extends Controller
         }
 
         // 3. Enregistrement transactionnel
-        DB::transaction(function () use ($request, $validated, $nbJours) {
+        DB::transaction(function () use ($request, $validated, $nbJours, $horsDelai) {
             $cheminPj = null;
             if ($request->hasFile('piece_jointe')) {
                 $cheminPj = $request->file('piece_jointe')->store('justificatifs_absences', 'public');
@@ -118,6 +117,7 @@ class AbsenceController extends Controller
                 'heure_debut' => $validated['heure_debut'] ?? null,
                 'heure_fin' => $validated['heure_fin'] ?? null,
                 'nombre_jours' => $nbJours,
+                'hors_delai' => $horsDelai,
                 'id_interim' => $validated['id_interim'] ?? null,
                 'id_statut' => $statutInitial->id,
                 'motif' => $validated['motif'] ?? null,
@@ -129,9 +129,14 @@ class AbsenceController extends Controller
                 'id_statut' => $statutInitial->id,
                 'date_heure' => now(),
                 'id_responsable' => null,
+                'commentaire' => $horsDelai ? 'Demande soumise hors délai de prévenance (en retard)' : null,
             ]);
         });
 
-        return back()->with('success', 'Votre demande d’absence a été enregistrée et transmise pour validation.');
+        $message = $horsDelai
+            ? 'Votre demande d’absence a été enregistrée et transmise au supérieur avec la mention « En retard » (délai dépassé).'
+            : 'Votre demande d’absence a été enregistrée et transmise pour validation.';
+
+        return back()->with('success', $message);
     }
 }

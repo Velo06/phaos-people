@@ -23,7 +23,9 @@ return new class extends Migration
             $table->timestamp('date_heure_demande')->useCurrent();
             $table->foreignId('id_statut')->constrained('statut_absence');
             $table->text('motif')->nullable();
-            $table->boolean('regularisation')->default(false);
+            $table->string('piece_jointe')->nullable();
+            $table->string('passation')->nullable();
+            $table->is_bool('hors_delai');
         });
 
         DB::statement('ALTER TABLE demande_absence ADD CONSTRAINT chk_dates_absence CHECK (date_fin >= date_debut)');

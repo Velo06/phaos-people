@@ -74,7 +74,7 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
         if (!data.id_type_absence || !data.date_debut || !data.date_fin) return false;
         if (data.date_fin < data.date_debut) return false;
 
-        if (isConge && (delaiDepasse || soldeInsuffisant)) return false;
+        if (isConge &&  soldeInsuffisant) return false;
 
         if (isPermission) {
             if (!data.id_type_permission || !data.motif?.trim() || !data.piece_jointe) return false;
@@ -88,7 +88,7 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
         }
 
         return true;
-    }, [data, isConge, isPermission, isRegularisation, isBanqueHeure, delaiDepasse, soldeInsuffisant]);
+    }, [data, isConge, isPermission, isRegularisation, isBanqueHeure, soldeInsuffisant]);
 
     const submit = (e) => {
         e.preventDefault();
@@ -126,17 +126,17 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                     </div>
                 )}
 
-                {/* Alerte blocante si délai dépassé */}
-                {delaiDepasse && (
-                    <div className="p-4 bg-red-50 border border-red-300 text-red-700 rounded-lg text-sm font-bold flex items-center justify-between">
-                        <span>Délai dépassé : la date choisie ne respecte pas le préavis requis pour une durée de {nbJours} jour(s).</span>
+                {/* Alerte si solde insuffisant */}
+                {soldeInsuffisant && (
+                    <div className="p-4 bg-amber-50 border border-amber-300 text-amber-800 rounded-lg text-sm font-semibold">
+                        Solde insuffisant : vous demandez {nbJours} jour(s) alors que votre solde est de {soldeRestant} jour(s).
                     </div>
                 )}
 
-                {/* Alerte si solde insuffisant */}
-                {soldeInsuffisant && !delaiDepasse && (
-                    <div className="p-4 bg-amber-50 border border-amber-300 text-amber-800 rounded-lg text-sm font-semibold">
-                        Solde insuffisant : vous demandez {nbJours} jour(s) alors que votre solde est de {soldeRestant} jour(s).
+                {/* Avertissement non bloquant si délai dépassé */}
+                {isConge && delaiDepasse && (
+                    <div className="p-4 bg-amber-50 border border-amber-300 text-amber-900 rounded-lg text-xs font-medium">
+                        <strong>Attention — Délai de prévenance dépassé :</strong> vous pouvez tout de même soumettre votre demande, mais elle sera marquée comme <strong>« En retard »</strong> auprès de votre supérieur hiérarchique.
                     </div>
                 )}
 

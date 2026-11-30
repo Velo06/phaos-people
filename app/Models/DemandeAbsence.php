@@ -23,6 +23,8 @@ class DemandeAbsence extends Model
         'id_statut',
         'motif',
         'piece_jointe',
+        'passation',
+        'hors_delai'
     ];
 
     public function personnel()
