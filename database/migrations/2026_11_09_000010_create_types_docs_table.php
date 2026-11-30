@@ -10,7 +10,8 @@ return new class extends Migration
     {
         Schema::create('type_docs', function (Blueprint $table) {
             $table->id();
-            $table->string('libelle', 100)->unique();
+            $table->string('titre', 150);
+            $table->text('description')->nullable();
         });
     }
 

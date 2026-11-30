@@ -11,7 +11,12 @@ return new class extends Migration
         Schema::create('etape_onboarding', function (Blueprint $table) {
             $table->id();
             $table->string('libelle', 150)->unique();
+            $table->decimal('moyenne_debloquee', 3, 1);
+            $table->integer('ordre')->default(1);
         });
+
+        DB::statement('ALTER TABLE etape_onboarding ADD CONSTRAINT chk_moyenne CHECK (moyenne_debloquee >= 5)');
+
     }
 
     public function down(): void

@@ -9,6 +9,7 @@ use App\Http\Controllers\AbsenceController;
 use App\Http\Controllers\DossierCollaborateurController;
 use App\Http\Controllers\ModeleDocumentController;
 use App\Http\Controllers\CompteCollaborateurController;
+use App\Http\Controllers\OnboardingController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -96,6 +97,12 @@ Route::middleware(['auth'])->group(function () {
         ->name('rh.types-documents.destroy');
     Route::get('/rh/comptes-collaborateurs', [CompteCollaborateurController::class, 'index'])
         ->name('rh.comptes.index');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
+    Route::post('/onboarding/etapes/{idEtape}/quizz', [OnboardingController::class, 'soumettreQuizz'])
+        ->name('onboarding.quizz.soumettre');
 });
 
 require __DIR__.'/auth.php';

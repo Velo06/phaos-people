@@ -10,8 +10,6 @@ return new class extends Migration
     {
         Schema::create('document_onboarding', function (Blueprint $table) {
             $table->id();
-            $table->string('titre', 150);
-            $table->text('description')->nullable();
             $table->foreignId('id_type')->constrained('type_docs');
             $table->foreignId('id_etape')->constrained('etape_onboarding')->onDelete('cascade');
             $table->timestamps();
