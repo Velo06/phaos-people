@@ -72,8 +72,12 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
 
     // Validation globale du formulaire pour activer/désactiver le bouton
     const isFormValid = useMemo(() => {
-        if (!data.id_type_absence || !data.date_debut || !data.date_fin) return false;
-        if (data.date_fin < data.date_debut) return false;
+        if(!isBanqueHeure) {
+            if (!data.id_type_absence || !data.date_debut || !data.date_fin) return false;
+            if (data.date_fin < data.date_debut) return false;
+        } else {
+            if (!data.id_type_absence || !data.date_debut) return false;
+        }
 
         if (isConge &&  soldeInsuffisant) return false;
 
@@ -142,7 +146,7 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                 )}
 
                 {/* Rappel des délais de prévenance */}
-                {isConge && (
+                {/* {isConge && (
                     <div className="p-4 bg-sky-50 border border-sky-200 rounded-lg text-xs text-sky-900 space-y-1">
                         <div className="font-bold uppercase tracking-wider text-sky-700">Règles de délai de prévenance (Congés) :</div>
                         <ul className="list-disc pl-4 space-y-0.5">
@@ -151,7 +155,7 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                             ))}
                         </ul>
                     </div>
-                )}
+                )} */}
 
                 <form onSubmit={submit} className="phaos-card space-y-5">
                     {/* Type d'absence */}
@@ -215,22 +219,24 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                             {errors.date_debut && <span className="text-xs text-red-500 mt-1 block font-semibold">{errors.date_debut}</span>}
                         </div>
 
-                        <div>
-                            <label className="phaos-label">Date de fin *</label>
-                            <input
-                                type="date"
-                                className="phaos-input"
-                                value={data.date_fin}
-                                onChange={e => setData('date_fin', e.target.value)}
-                                required
-                            />
-                            {nbJours > 0 && (
-                                <span className="text-xs text-slate-500 mt-1 block">
-                                    Durée calculée : <strong>{nbJours} jour(s)</strong>
-                                </span>
-                            )}
-                            {errors.date_fin && <span className="text-xs text-red-500 mt-1 block">{errors.date_fin}</span>}
-                        </div>
+                        {!isBanqueHeure && (
+                            <div>
+                                <label className="phaos-label">Date de fin *</label>
+                                <input
+                                    type="date"
+                                    className="phaos-input"
+                                    value={data.date_fin}
+                                    onChange={e => setData('date_fin', e.target.value)}
+                                    required
+                                />
+                                {nbJours > 0 && (
+                                    <span className="text-xs text-slate-500 mt-1 block">
+                                        Durée calculée : <strong>{nbJours} jour(s)</strong>
+                                    </span>
+                                )}
+                                {errors.date_fin && <span className="text-xs text-red-500 mt-1 block">{errors.date_fin}</span>}
+                            </div>
+                        )}
                     </div>
 
                     {/* Heures début et fin si Banque d'heure */}

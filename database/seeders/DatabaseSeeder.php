@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
             ReferenceDataSeeder::class,
             DossierDocumentSeeder::class,
+            SoldeCongeSeeder::class,
         ]);
     }
 }

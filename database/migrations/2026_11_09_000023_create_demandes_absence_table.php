@@ -15,17 +15,16 @@ return new class extends Migration
             $table->foreignId('id_type_absence')->constrained('type_absence');
             $table->foreignId('id_type_permission')->nullable()->constrained('type_permission');
             $table->date('date_debut');
-            $table->date('date_fin');
+            $table->date('date_fin')->nullable();
             $table->time('heure_debut')->nullable();
             $table->time('heure_fin')->nullable();
-            $table->decimal('nbr_jour', 5, 2);
             $table->foreignId('id_interim')->nullable()->constrained('personnel');
             $table->timestamp('date_heure_demande')->useCurrent();
             $table->foreignId('id_statut')->constrained('statut_absence');
             $table->text('motif')->nullable();
             $table->string('piece_jointe')->nullable();
             $table->string('passation')->nullable();
-            $table->is_bool('hors_delai');
+            $table->boolean('hors_delai');
         });
 
         DB::statement('ALTER TABLE demande_absence ADD CONSTRAINT chk_dates_absence CHECK (date_fin >= date_debut)');
