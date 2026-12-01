@@ -8,6 +8,7 @@ use App\Models\TypePermission;
 use App\Models\StatutAbsence;
 use App\Models\SoldeConge;
 use App\Models\Personnel;
+use App\Models\CircuitValidation;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,111 +42,115 @@ class AbsenceController extends Controller
     }
 
     public function store(Request $request)
-{
-    $typeAbsence = TypeAbsence::findOrFail($request->id_type_absence);
-    $typePermission = $request->id_type_permission
-        ? TypePermission::find($request->id_type_permission)
-        : null;
-    $premiereEtape = CircuitValidation::premiereEtape('ABSENCE');
-    $statutInitial = StatutAbsence::where('code', 'EN_ATTENTE')->firstOrFail();
+    {
+        $user = auth()->user();
+        $typeAbsence = TypeAbsence::findOrFail($request->id_type_absence);
+        $typePermission = $request->id_type_permission
+            ? TypePermission::find($request->id_type_permission)
+            : null;
+        $premiereEtape = CircuitValidation::premiereEtape('ABSENCE');
+        while ($premiereEtape && (int) $premiereEtape->id_role_responsable === (int) $user->id_role) {
+            $premiereEtape = $premiereEtape->etapeSuivante();
+        }
+        $statutInitial = StatutAbsence::where('code', 'EN_ATTENTE')->firstOrFail();
 
-    // 1. Construction dynamique des règles de validation
-    $rules = [
-        'id_type_absence' => 'required|exists:type_absence,id',
-        'id_interim' => 'nullable|exists:personnel,id',
-        'passation' => 'nullable|string|max:255',
-    ];
-
-    if ($typePermission?->code === 'BANQUE_HEURE') {
-        $rules['date_debut'] = 'required|date';
-        $rules['date_fin'] = 'nullable|date|after_or_equal:date_debut';
-    } else {
-        $rules['date_debut'] = 'required|date';
-        $rules['date_fin'] = 'required|date|after_or_equal:date_debut';
-    }
-
-    if ($typeAbsence->code === 'CONGE') {
-        $rules['motif'] = 'nullable|string';
-        $rules['piece_jointe'] = 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120';
-    } elseif ($typeAbsence->code === 'PERMISSION') {
-        $rules['id_type_permission'] = 'required|exists:type_permission,id';
-        $rules['motif'] = 'required|string|min:5';
-        $rules['piece_jointe'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:5120';
+        // 1. Construction dynamique des règles de validation
+        $rules = [
+            'id_type_absence' => 'required|exists:type_absence,id',
+            'id_interim' => 'nullable|exists:personnel,id',
+            'passation' => 'nullable|string|max:255',
+        ];
 
         if ($typePermission?->code === 'BANQUE_HEURE') {
-            $rules['heure_debut'] = 'required|date_format:H:i';
-            $rules['heure_fin'] = 'required|date_format:H:i|after:heure_debut';
+            $rules['date_debut'] = 'required|date';
+            $rules['date_fin'] = 'nullable|date|after_or_equal:date_debut';
+        } else {
+            $rules['date_debut'] = 'required|date';
+            $rules['date_fin'] = 'required|date|after_or_equal:date_debut';
         }
-    } elseif ($typeAbsence->code === 'REGULARISATION') {
-        $rules['id_type_permission'] = 'nullable|exists:type_permission,id';
-        $rules['motif'] = 'required|string|min:5';
-        $rules['piece_jointe'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:5120';
-        $rules['id_interim'] = 'required|exists:personnel,id';
-    }
 
-    $validated = $request->validate($rules);
+        if ($typeAbsence->code === 'CONGE') {
+            $rules['motif'] = 'nullable|string';
+            $rules['piece_jointe'] = 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120';
+        } elseif ($typeAbsence->code === 'PERMISSION') {
+            $rules['id_type_permission'] = 'required|exists:type_permission,id';
+            $rules['motif'] = 'required|string|min:5';
+            $rules['piece_jointe'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:5120';
 
-    // 2. Calcul de la durée et détection d'un éventuel dépassement de délai (non bloquant)
-    $debut = Carbon::parse($validated['date_debut']);
-    $fin = Carbon::parse($validated['date_fin'] ?? $validated['date_debut']);
-    $nbJours = $debut->diffInDays($fin) + 1;
-    $horsDelai = false;
+            if ($typePermission?->code === 'BANQUE_HEURE') {
+                $rules['heure_debut'] = 'required|date_format:H:i';
+                $rules['heure_fin'] = 'required|date_format:H:i|after:heure_debut';
+            }
+        } elseif ($typeAbsence->code === 'REGULARISATION') {
+            $rules['id_type_permission'] = 'nullable|exists:type_permission,id';
+            $rules['motif'] = 'required|string|min:5';
+            $rules['piece_jointe'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:5120';
+            $rules['id_interim'] = 'required|exists:personnel,id';
+        }
 
-    if ($typeAbsence->code === 'CONGE') {
-        $joursAvantDepart = Carbon::today()->diffInDays($debut, false);
-        $regles = config('conges.delais_prevenance') ?? [];
+        $validated = $request->validate($rules);
 
-        foreach ($regles as $regle) {
-            if ($nbJours <= $regle['max_jours']) {
-                if ($joursAvantDepart < $regle['preavis_jours']) {
-                    $horsDelai = true;
+        // 2. Calcul de la durée et détection d'un éventuel dépassement de délai (non bloquant)
+        $debut = Carbon::parse($validated['date_debut']);
+        $fin = Carbon::parse($validated['date_fin'] ?? $validated['date_debut']);
+        $nbJours = $debut->diffInDays($fin) + 1;
+        $horsDelai = false;
+
+        if ($typeAbsence->code === 'CONGE') {
+            $joursAvantDepart = Carbon::today()->diffInDays($debut, false);
+            $regles = config('conges.delais_prevenance') ?? [];
+
+            foreach ($regles as $regle) {
+                if ($nbJours <= $regle['max_jours']) {
+                    if ($joursAvantDepart < $regle['preavis_jours']) {
+                        $horsDelai = true;
+                    }
+                    break;
                 }
-                break;
             }
         }
+
+        // 3. Enregistrement transactionnel
+        DB::transaction(function () use ($request, $validated, $debut, $fin, $nbJours, $horsDelai, $premiereEtape) {
+            $cheminPj = null;
+            if ($request->hasFile('piece_jointe')) {
+                $cheminPj = $request->file('piece_jointe')->store('justificatifs_absences', 'public');
+            }
+
+            $statutInitial = StatutAbsence::where('code', 'EN_ATTENTE')->firstOrFail();
+            $idPersonnel = auth()->user()->id_personnel;
+
+            $demande = DemandeAbsence::create([
+                'id_personnel' => $idPersonnel,
+                'id_type_absence' => $validated['id_type_absence'],
+                'id_type_permission' => $validated['id_type_permission'] ?? null,
+                'date_debut' => $debut->toDateString(),
+                'date_fin' => $fin->toDateString(),
+                'heure_debut' => $validated['heure_debut'] ?? null,
+                'heure_fin' => $validated['heure_fin'] ?? null,
+                // 'nombre_jours' => $nbJours,
+                'hors_delai' => $horsDelai,
+                'id_interim' => $validated['id_interim'] ?? null,
+                'passation' => $validated['passation'] ?? null,
+                'id_statut' => $statutInitial->id,
+                'motif' => $validated['motif'] ?? null,
+                'piece_jointe' => $cheminPj,
+                'etape_circuit_courant' => $premiereEtape?->id,
+            ]);
+
+            // DB::table('historique_statut_demande_absence')->insert([
+            //     'id_demande' => $demande->id,
+            //     'id_statut' => $statutInitial->id,
+            //     'date_heure' => now(),
+            //     'id_responsable' => null,
+            //     'etape_circuit_validation' => $premiereEtape->id,
+            // ]);
+        });
+
+        $message = $horsDelai
+            ? 'Votre demande d’absence a été enregistrée et transmise au supérieur avec la mention « En retard » (délai dépassé).'
+            : 'Votre demande d’absence a été enregistrée et transmise pour validation.';
+
+        return back()->with('success', $message);
     }
-
-    // 3. Enregistrement transactionnel
-    DB::transaction(function () use ($request, $validated, $debut, $fin, $nbJours, $horsDelai) {
-        $cheminPj = null;
-        if ($request->hasFile('piece_jointe')) {
-            $cheminPj = $request->file('piece_jointe')->store('justificatifs_absences', 'public');
-        }
-
-        $statutInitial = StatutAbsence::where('code', 'EN_ATTENTE')->firstOrFail();
-        $idPersonnel = auth()->user()->id_personnel;
-
-        $demande = DemandeAbsence::create([
-            'id_personnel' => $idPersonnel,
-            'id_type_absence' => $validated['id_type_absence'],
-            'id_type_permission' => $validated['id_type_permission'] ?? null,
-            'date_debut' => $debut->toDateString(),
-            'date_fin' => $fin->toDateString(),
-            'heure_debut' => $validated['heure_debut'] ?? null,
-            'heure_fin' => $validated['heure_fin'] ?? null,
-            // 'nombre_jours' => $nbJours,
-            'hors_delai' => $horsDelai,
-            'id_interim' => $validated['id_interim'] ?? null,
-            'passation' => $validated['passation'] ?? null,
-            'id_statut' => $statutInitial->id,
-            'motif' => $validated['motif'] ?? null,
-            'piece_jointe' => $cheminPj,
-            'etape_circuit_validation' => $premiereEtape->id,
-        ]);
-
-        // DB::table('historique_statut_demande_absence')->insert([
-        //     'id_demande' => $demande->id,
-        //     'id_statut' => $statutInitial->id,
-        //     'date_heure' => now(),
-        //     'id_responsable' => null,
-        //     'etape_circuit_validation' => $premiereEtape->id,
-        // ]);
-    });
-
-    $message = $horsDelai
-        ? 'Votre demande d’absence a été enregistrée et transmise au supérieur avec la mention « En retard » (délai dépassé).'
-        : 'Votre demande d’absence a été enregistrée et transmise pour validation.';
-
-    return back()->with('success', $message);
-}
 }

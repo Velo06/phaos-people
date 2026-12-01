@@ -11,7 +11,7 @@ class AdminUserSeeder extends Seeder
     public function run(): void
     {
         // 1. Récupérer l'ID du rôle "Administrateur Système" ou "RH"
-        $roleId = DB::table('role')->where('libelle', 'Administrateur Système')->value('id');
+        $roleId = DB::table('role')->where('libelle', 'Direction')->value('id');
         $departementId = DB::table('departement')->where('libelle', 'Ressources Humaines')->value('id');
         $posteId = DB::table('poste')->where('libelle', 'Responsable RH')->value('id');
 
@@ -52,6 +52,25 @@ class AdminUserSeeder extends Seeder
             'id_role' => $role,
             'login' => 'RH.phaos',
             'mdp' => Hash::make('Motdepasse123!'), // Mot de passe par défaut modifiable
+            'date_validation' => now(),
+        ]);
+
+        $r = DB::Table('role')->where('libelle', 'Chef Hiérarchique')->value('id');
+        $personnel = DB::table('personnel')->insertGetId([
+            'nom' => 'ChefH.',
+            'prenom' => 'PHAOS',
+            'matricule' => 'PHAOS-0003',
+            'email_pro' => 'chef@phaos.mg',
+            'statut' => 'actif',
+            'id_departement' => $departementId,
+            'id_poste_actuel' => $posteId,
+            'date_entree' => now(),
+        ]);
+        DB::table('utilisateur')->insert([
+            'id_personnel' => $personnel,
+            'id_role' => $r,
+            'login' => 'ChefH.phaos',
+            'mdp' => Hash::make('MdpCHEF123!'), // Mot de passe par défaut modifiable
             'date_validation' => now(),
         ]);
     }

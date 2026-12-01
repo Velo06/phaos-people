@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DemandeAbsence extends Model
 {
@@ -21,11 +22,11 @@ class DemandeAbsence extends Model
         'id_interim',
         'date_heure_demande',
         'id_statut',
-        'etape_circuit_validation',
         'motif',
         'piece_jointe',
         'passation',
-        'hors_delai'
+        'hors_delai',
+        'etape_circuit_courant'
     ];
 
     public function personnel()

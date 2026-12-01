@@ -27,80 +27,78 @@ class ValidationAbsenceController extends Controller
     }
 
     public function index(Request $request)
-    {
-        $user = auth()->user();
-        $etapesUser = $this->etapesUtilisateur($user);
+{
+    $user = auth()->user();
+    $etapesUser = $this->etapesUtilisateur($user);
 
-        // Vérification portail : accès uniquement si id_role_responsable existe dans circuit_validation
-        if ($etapesUser->isEmpty()) {
-            abort(403, 'Vous n\'êtes responsable d\'aucune étape dans le circuit de validation des absences.');
-        }
-
-        $etapeIdsUser = $etapesUser->pluck('id')->all();
-        $filtre = $request->input('filtre', 'a_traiter'); // 'a_traiter' | 'historique'
-
-        $query = DemandeAbsence::with([
-            'personnel',
-            'typeAbsence',
-            'typePermission',
-            'interim',
-            'statut',
-            'etapeCourante.roleResponsable',
-        ])->orderByDesc('date_heure_demande');
-
-        if ($filtre === 'a_traiter') {
-            $query->whereIn('etape_circuit_courant', $etapeIdsUser)
-                  ->whereHas('statut', fn ($q) => $q->whereNotIn('code', ['VALIDE', 'VALIDE_RH', 'REFUSE']));
-        } else {
-            // Demandes déjà traitées par cet utilisateur ou terminées
-            $query->where(function ($q) use ($user) {
-                $q->whereHas('historiques', fn ($h) => $h->where('id_responsable', $user->id_personnel))
-                  ->orWhereHas('statut', fn ($s) => $s->whereIn('code', ['VALIDE', 'VALIDE_RH', 'REFUSE']));
-            });
-        }
-
-        $demandes = $query->get()->map(function ($d) use ($etapeIdsUser, $user) {
-            return [
-                'id' => $d->id,
-                'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
-                'type_absence' => $d->typeAbsence?->libelle,
-                'type_code' => $d->typeAbsence?->code,
-                'type_permission' => $d->typePermission?->libelle,
-                'date_debut' => $d->date_debut,
-                'date_fin' => $d->date_fin,
-                'heure_debut' => $d->heure_debut,
-                'heure_fin' => $d->heure_fin,
-                'nombre_jours' => $d->nombre_jours,
-                'hors_delai' => (bool) $d->hors_delai,
-                'interim' => $d->interim ? trim($d->interim->prenom . ' ' . $d->interim->nom) : null,
-                'passation' => $d->passation,
-                'motif' => $d->motif,
-                'piece_jointe' => $d->piece_jointe,
-                'date_heure_demande' => $d->date_heure_demande,
-                'statut_code' => $d->statut?->code,
-                'statut_libelle' => $d->statut?->libelle,
-                'etape_courante' => $d->etapeCourante ? [
-                    'id' => $d->etapeCourante->id,
-                    'ordre' => $d->etapeCourante->ordre,
-                    'libelle' => $d->etapeCourante->libelle,
-                ] : null,
-                'peut_agir' => in_array((int) $d->etape_circuit_courant, $etapeIdsUser, true)
-                    && (int) $d->id_personnel !== (int) $user->id_personnel,
-            ];
-        });
-
-        $circuitComplet = CircuitValidation::with('roleResponsable')
-            ->where('circuit', 'ABSENCE')
-            ->where('est_actif', true)
-            ->orderBy('ordre')
-            ->get();
-
-        return Inertia::render('Conges/ValidationsAbsences', [
-            'demandes' => $demandes,
-            'filtre' => $filtre,
-            'circuitComplet' => $circuitComplet,
-        ]);
+    if ($etapesUser->isEmpty()) {
+        abort(403, 'Vous n\'êtes responsable d\'aucune étape dans le circuit de validation des absences.');
     }
+
+    $etapeIdsUser = $etapesUser->pluck('id')->all();
+    $filtre = $request->input('filtre', 'a_traiter');
+
+    $query = DemandeAbsence::with([
+        'personnel',
+        'typeAbsence',
+        'typePermission',
+        'interim',
+        'statut',
+        'etapeCourante.roleResponsable',
+    ])->orderByDesc('date_heure_demande');
+
+    if ($filtre === 'a_traiter') {
+        $query->whereIn('etape_circuit_courant', $etapeIdsUser)
+              ->whereHas('statut', fn ($q) => $q->whereNotIn('code', ['VALIDE', 'VALIDE_RH', 'REFUSE']));
+    } else {
+        $query->where(function ($q) use ($user) {
+            $q->whereHas('historiques', fn ($h) => $h->where('id_responsable', $user->id_personnel))
+              ->orWhereHas('statut', fn ($s) => $s->whereIn('code', ['VALIDE', 'VALIDE_RH', 'REFUSE']));
+        });
+    }
+
+    $demandes = $query->get()->map(function ($d) use ($etapeIdsUser, $user) {
+        return [
+            'id' => $d->id,
+            'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
+            'type_absence' => $d->typeAbsence?->libelle,
+            'type_code' => $d->typeAbsence?->code,
+            'type_permission' => $d->typePermission?->libelle,
+            'date_debut' => $d->date_debut,
+            'date_fin' => $d->date_fin,
+            'heure_debut' => $d->heure_debut,
+            'heure_fin' => $d->heure_fin,
+            'nombre_jours' => $d->nombre_jours,
+            'hors_delai' => (bool) $d->hors_delai,
+            'interim' => $d->interim ? trim($d->interim->prenom . ' ' . $d->interim->nom) : null,
+            'passation' => $d->passation,
+            'motif' => $d->motif,
+            'piece_jointe' => $d->piece_jointe,
+            'date_heure_demande' => $d->date_heure_demande,
+            'statut_code' => $d->statut?->code,
+            'statut_libelle' => $d->statut?->libelle,
+            'etape_courante' => $d->etapeCourante ? [
+                'id' => $d->etapeCourante->id,
+                'ordre' => $d->etapeCourante->ordre,
+                'libelle' => $d->etapeCourante->libelle,
+            ] : null,
+            'peut_agir' => in_array((int) $d->etape_circuit_courant, $etapeIdsUser, true)
+                && (int) $d->id_personnel !== (int) $user->id_personnel,
+        ];
+    });
+
+    $circuitComplet = CircuitValidation::with('roleResponsable')
+        ->where('circuit', 'ABSENCE')
+        ->where('est_actif', true)
+        ->orderBy('ordre')
+        ->get();
+
+    return Inertia::render('Conges/ValidationsAbsences', [
+        'demandes' => $demandes,
+        'filtre' => $filtre,
+        'circuitComplet' => $circuitComplet,
+    ]);
+}
 
     public function traiter(Request $request, $id)
     {
