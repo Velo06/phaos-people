@@ -46,6 +46,8 @@ class AbsenceController extends Controller
     $typePermission = $request->id_type_permission
         ? TypePermission::find($request->id_type_permission)
         : null;
+    $premiereEtape = CircuitValidation::premiereEtape('ABSENCE');
+    $statutInitial = StatutAbsence::where('code', 'EN_ATTENTE')->firstOrFail();
 
     // 1. Construction dynamique des règles de validation
     $rules = [
@@ -128,6 +130,7 @@ class AbsenceController extends Controller
             'id_statut' => $statutInitial->id,
             'motif' => $validated['motif'] ?? null,
             'piece_jointe' => $cheminPj,
+            'etape_circuit_validation' => $premiereEtape->id,
         ]);
 
         // DB::table('historique_statut_demande_absence')->insert([
@@ -135,7 +138,7 @@ class AbsenceController extends Controller
         //     'id_statut' => $statutInitial->id,
         //     'date_heure' => now(),
         //     'id_responsable' => null,
-        //     'commentaire' => $horsDelai ? 'Demande soumise hors délai de prévenance (en retard)' : null,
+        //     'etape_circuit_validation' => $premiereEtape->id,
         // ]);
     });
 

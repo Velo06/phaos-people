@@ -6,6 +6,7 @@ use App\Http\Controllers\CollaborateurController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DirectionController;
 use App\Http\Controllers\AbsenceController;
+use App\Http\Controllers\ValidationAbsenceController;
 use App\Http\Controllers\DossierCollaborateurController;
 use App\Http\Controllers\ModeleDocumentController;
 use App\Http\Controllers\CompteCollaborateurController;
@@ -140,6 +141,13 @@ Route::middleware(['auth'])->group(function () {
         ->name('rh.onboarding.questions.update');
     Route::delete('/rh/onboarding/questions/{idQuestion}', [RhOnboardingController::class, 'destroyQuestion'])
         ->name('rh.onboarding.questions.destroy');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/absences/validations', [ValidationAbsenceController::class, 'index'])
+        ->name('absences.validations.index');
+    Route::post('/absences/validations/{id}/traiter', [ValidationAbsenceController::class, 'traiter'])
+        ->name('absences.validations.traiter');
 });
 
 require __DIR__.'/auth.php';
