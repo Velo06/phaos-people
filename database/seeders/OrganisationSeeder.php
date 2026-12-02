@@ -39,8 +39,8 @@ class OrganisationSeeder extends Seeder
 
         DB::table('statut_absence')->insert([
             ['code' => 'EN_ATTENTE', 'libelle' => 'En attente'],
-            ['code' => 'VALIDE_MANAGER', 'libelle' => 'Valide par le responsable'],
-            ['code' => 'VALIDE_RH', 'libelle' => 'Valide par le RH'],
+            ['code' => 'EN_COURS', 'libelle' => 'En cours de validation'],
+            ['code' => 'VALIDE', 'libelle' => 'Valide par le RH'],
             ['code' => 'REFUSE', 'libelle' => 'Refuse'],
         ]);
 

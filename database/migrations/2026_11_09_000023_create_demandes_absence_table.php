@@ -35,7 +35,7 @@ return new class extends Migration
             $table->string('piece_jointe')->nullable();
             $table->string('passation')->nullable();
             $table->boolean('hors_delai');
-            $table->foreignId('etape_circuit_courant')->constrained('circuit_validation');
+            $table->foreignId('etape_circuit_courant')->nullable()->constrained('circuit_validation');
         });
 
         DB::statement('ALTER TABLE circuit_validation ADD CONSTRAINT chk_ordre CHECK (ordre > 0)');
