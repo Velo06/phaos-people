@@ -12,6 +12,7 @@ use App\Http\Controllers\ModeleDocumentController;
 use App\Http\Controllers\CompteCollaborateurController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\RhOnboardingController;
+use App\Http\Controllers\Admin\CircuitValidationController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -148,6 +149,17 @@ Route::middleware(['auth'])->group(function () {
         ->name('absences.validations.index');
     Route::post('/absences/validations/{id}/traiter', [ValidationAbsenceController::class, 'traiter'])
         ->name('absences.validations.traiter');
+});
+
+Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/circuit-validation', [CircuitValidationController::class, 'index'])
+        ->name('circuit-validation.index');
+    Route::post('/circuit-validation', [CircuitValidationController::class, 'store'])
+        ->name('circuit-validation.store');
+    Route::put('/circuit-validation/{id}', [CircuitValidationController::class, 'update'])
+        ->name('circuit-validation.update');
+    Route::delete('/circuit-validation/{id}', [CircuitValidationController::class, 'destroy'])
+        ->name('circuit-validation.destroy');
 });
 
 require __DIR__.'/auth.php';

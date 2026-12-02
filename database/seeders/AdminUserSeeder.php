@@ -73,5 +73,24 @@ class AdminUserSeeder extends Seeder
             'mdp' => Hash::make('MdpCHEF123!'), // Mot de passe par défaut modifiable
             'date_validation' => now(),
         ]);
+
+        $rl = DB::Table('role')->where('libelle', 'Administrateur Système')->value('id');
+        $personnel = DB::table('personnel')->insertGetId([
+            'nom' => 'Admin Sys',
+            'prenom' => 'PHAOS',
+            'matricule' => 'PHAOS-0004',
+            'email_pro' => 'sys@phaos.mg',
+            'statut' => 'actif',
+            'id_departement' => $departementId,
+            'id_poste_actuel' => $posteId,
+            'date_entree' => now(),
+        ]);
+        DB::table('utilisateur')->insert([
+            'id_personnel' => $personnel,
+            'id_role' => $rl,
+            'login' => 'adminSys.phaos',
+            'mdp' => Hash::make('AdminSys123!'), // Mot de passe par défaut modifiable
+            'date_validation' => now(),
+        ]);
     }
 }
