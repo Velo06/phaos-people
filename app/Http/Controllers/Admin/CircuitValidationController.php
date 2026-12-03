@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CircuitValidation;
+use App\Models\DemandeAbsence;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,11 +38,17 @@ class CircuitValidationController extends Controller
 
         $roles = Role::orderBy('libelle')->get(['id', 'code', 'libelle']);
 
+        $nbDemandesEnCours = $circuitActif === 'ABSENCE'
+            ? DemandeAbsence::whereHas('statut', fn ($q) => $q->where('code', 'EN_COURS'))->count()
+            : 0;
+
         return Inertia::render('Admin/CircuitValidation', [
             'circuitActif' => $circuitActif,
             'circuitsDisponibles' => $circuitsDisponibles,
             'etapes' => $etapes,
             'roles' => $roles,
+            'circuitVerrouille' => $nbDemandesEnCours > 0,
+            'nbDemandesEnCours' => $nbDemandesEnCours,
         ]);
     }
 
@@ -56,6 +63,12 @@ class CircuitValidationController extends Controller
         ]);
 
         $circuit = strtoupper(trim($validated['circuit']));
+        if ($this->aDesDemandesEnCours($circuit)) {
+            return back()->with(
+                'error',
+                "Modification impossible : des demandes sont actuellement en cours de validation sur le circuit {$circuit}."
+            );
+        }
         $maxOrdre = (int) CircuitValidation::where('circuit', $circuit)->max('ordre');
         $ordreCible = !empty($validated['ordre']) ? (int) $validated['ordre'] : ($maxOrdre + 1);
 
@@ -87,6 +100,7 @@ class CircuitValidationController extends Controller
                 'ordre' => $ordreCible,
             ]);
         });
+        $this->realignerDemandesEnAttente($circuit);
 
         return redirect()
             ->route('admin.circuit-validation.index', ['circuit' => $circuit])
@@ -105,6 +119,12 @@ class CircuitValidationController extends Controller
         ]);
 
         $circuit = $etape->circuit;
+        if ($this->aDesDemandesEnCours($circuit)) {
+            return back()->with(
+                'error',
+                "Modification impossible : des demandes sont actuellement en cours de validation sur le circuit {$circuit}."
+            );
+        }
         $ancienOrdre = (int) $etape->ordre;
         $totalEtapes = (int) CircuitValidation::where('circuit', $circuit)->count();
         $nouvelOrdre = min((int) $validated['ordre'], max(1, $totalEtapes));
@@ -146,6 +166,7 @@ class CircuitValidationController extends Controller
                 'ordre' => $nouvelOrdre,
             ]);
         });
+        $this->realignerDemandesEnAttente($circuit);
 
         return redirect()
             ->route('admin.circuit-validation.index', ['circuit' => $circuit])
@@ -156,6 +177,23 @@ class CircuitValidationController extends Controller
     {
         $etape = CircuitValidation::findOrFail((int) $id);
         $circuit = $etape->circuit;
+        if ($this->aDesDemandesEnCours($circuit)) {
+            return back()->with(
+                'error',
+                "Modification impossible : des demandes sont actuellement en cours de validation sur le circuit {$circuit}."
+            );
+        }
+
+        $dejaUtilisee = DB::table('historique_statut_demande_absence')
+            ->where('etape_circuit_courant', $etape->id)
+            ->exists();
+
+        if ($dejaUtilisee) {
+            return back()->with(
+                'error',
+                "Cette étape apparaît déjà dans l'historique des validations. Désactivez-la (« Inactif ») au lieu de la supprimer."
+            );
+        }
 
         DB::transaction(function () use ($etape, $circuit) {
             $etape->delete();
@@ -174,9 +212,45 @@ class CircuitValidationController extends Controller
                 $compteur++;
             }
         });
+        $this->realignerDemandesEnAttente($circuit);
 
         return redirect()
             ->route('admin.circuit-validation.index', ['circuit' => $circuit])
             ->with('success', "Étape supprimée du circuit {$circuit}.");
+    }
+
+    private function aDesDemandesEnCours(string $circuit): bool
+    {
+        if ($circuit === 'ABSENCE') {
+            return DemandeAbsence::whereHas('statut', fn ($q) => $q->where('code', 'EN_COURS'))
+                ->exists();
+        }
+
+        // Prévu pour les futurs circuits (ex: MISSION)
+        return false;
+    }
+
+    private function realignerDemandesEnAttente(string $circuit): void
+    {
+        if ($circuit !== 'ABSENCE') {
+            return;
+        }
+
+        $demandesEnAttente = DemandeAbsence::with('personnel.utilisateur')
+            ->whereHas('statut', fn ($q) => $q->where('code', 'EN_ATTENTE'))
+            ->get();
+
+        foreach ($demandesEnAttente as $demande) {
+            $roleIdDemandeur = $demande->personnel?->utilisateur?->id_role;
+            $etape = CircuitValidation::premiereEtape('ABSENCE');
+
+            while ($etape && $roleIdDemandeur && (int) $etape->id_role_responsable === (int) $roleIdDemandeur) {
+                $etape = $etape->etapeSuivante();
+            }
+
+            $demande->update([
+                'etape_circuit_courant' => $etape?->id,
+            ]);
+        }
     }
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
@@ -16,6 +16,8 @@ export default function CircuitValidation({
     circuitsDisponibles = ['ABSENCE', 'MISSION'],
     etapes = [],
     roles = [],
+    circuitVerrouille = false,
+    nbDemandesEnCours = 0,
 }) {
     const { flash, errors } = usePage().props;
 
@@ -35,6 +37,10 @@ export default function CircuitValidation({
         ordre: '',
     });
 
+    useEffect(() => {
+        setData('circuit', circuitActif);
+    }, [circuitActif]);
+
     const changerCircuit = (nouveauCircuit) => {
         setEditionId(null);
         router.get(
@@ -46,6 +52,8 @@ export default function CircuitValidation({
 
     const ajouterEtape = (e) => {
         e.preventDefault();
+        if (circuitVerrouille) return;
+
         post(route('admin.circuit-validation.store'), {
             preserveScroll: true,
             onSuccess: () => {
@@ -55,6 +63,8 @@ export default function CircuitValidation({
     };
 
     const demarrerEdition = (etape) => {
+        if (circuitVerrouille) return;
+
         setEditionId(etape.id);
         setEditForm({
             libelle: etape.libelle,
@@ -69,6 +79,8 @@ export default function CircuitValidation({
     };
 
     const enregistrerEdition = (id) => {
+        if (circuitVerrouille) return;
+
         router.put(
             route('admin.circuit-validation.update', id),
             editForm,
@@ -80,6 +92,8 @@ export default function CircuitValidation({
     };
 
     const supprimerEtape = (etape) => {
+        if (circuitVerrouille) return;
+
         if (!window.confirm(`Supprimer l'étape "${etape.libelle}" (ordre ${etape.ordre}) ?`)) {
             return;
         }
@@ -149,6 +163,14 @@ export default function CircuitValidation({
                     )}
                 </div>
 
+                {/* Bandeau de verrouillage si des demandes sont en cours */}
+                {circuitVerrouille && (
+                    <div className="p-4 bg-amber-50 border border-amber-300 text-amber-900 rounded-lg text-xs font-medium">
+                        Circuit verrouillé : <strong>{nbDemandesEnCours} demande(s)</strong> sont actuellement en cours de validation.
+                        Vous pourrez modifier ce circuit dès qu'elles seront toutes validées ou refusées.
+                    </div>
+                )}
+
                 {flash?.success && (
                     <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm font-medium">
                         {flash.success}
@@ -182,7 +204,8 @@ export default function CircuitValidation({
                             </label>
                             <input
                                 type="text"
-                                className="phaos-input text-xs uppercase"
+                                disabled={circuitVerrouille}
+                                className="phaos-input text-xs uppercase disabled:opacity-50"
                                 value={data.circuit}
                                 onChange={(e) => setData('circuit', e.target.value.toUpperCase())}
                                 required
@@ -197,7 +220,8 @@ export default function CircuitValidation({
                                 type="number"
                                 min="1"
                                 placeholder="Auto"
-                                className="phaos-input text-xs"
+                                disabled={circuitVerrouille}
+                                className="phaos-input text-xs disabled:opacity-50"
                                 value={data.ordre}
                                 onChange={(e) => setData('ordre', e.target.value)}
                             />
@@ -210,7 +234,8 @@ export default function CircuitValidation({
                             <input
                                 type="text"
                                 placeholder="Ex. Validation Direction Générale"
-                                className="phaos-input text-xs"
+                                disabled={circuitVerrouille}
+                                className="phaos-input text-xs disabled:opacity-50"
                                 value={data.libelle}
                                 onChange={(e) => setData('libelle', e.target.value)}
                                 required
@@ -222,7 +247,8 @@ export default function CircuitValidation({
                                 Rôle responsable *
                             </label>
                             <select
-                                className="phaos-input text-xs"
+                                disabled={circuitVerrouille}
+                                className="phaos-input text-xs disabled:opacity-50"
                                 value={data.id_role_responsable}
                                 onChange={(e) => setData('id_role_responsable', e.target.value)}
                                 required
@@ -240,6 +266,7 @@ export default function CircuitValidation({
                             <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
                                 <input
                                     type="checkbox"
+                                    disabled={circuitVerrouille}
                                     checked={Boolean(data.est_actif)}
                                     onChange={(e) => setData('est_actif', e.target.checked)}
                                 />
@@ -248,7 +275,7 @@ export default function CircuitValidation({
 
                             <button
                                 type="submit"
-                                disabled={processing}
+                                disabled={processing || circuitVerrouille}
                                 className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 disabled:opacity-50 text-white text-xs font-bold shrink-0"
                             >
                                 <Plus size={14} />
@@ -280,7 +307,7 @@ export default function CircuitValidation({
                                     </tr>
                                 ) : (
                                     etapes.map((etape) => {
-                                        const enEdition = editionId === etape.id;
+                                        const enEdition = editionId === etape.id && !circuitVerrouille;
 
                                         return (
                                             <tr key={etape.id} className="hover:bg-slate-50/70">
@@ -397,16 +424,18 @@ export default function CircuitValidation({
                                                         <div className="inline-flex items-center gap-2">
                                                             <button
                                                                 type="button"
+                                                                disabled={circuitVerrouille}
                                                                 onClick={() => demarrerEdition(etape)}
-                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold"
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-100 disabled:opacity-40 text-amber-800 border border-amber-200 text-xs font-bold"
                                                             >
                                                                 <Pencil size={13} />
                                                                 <span>Modifier</span>
                                                             </button>
                                                             <button
                                                                 type="button"
+                                                                disabled={circuitVerrouille}
                                                                 onClick={() => supprimerEtape(etape)}
-                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold"
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-50 hover:bg-red-100 disabled:opacity-40 text-red-700 border border-red-200 text-xs font-bold"
                                                             >
                                                                 <Trash2 size={13} />
                                                                 <span>Supprimer</span>
@@ -425,4 +454,4 @@ export default function CircuitValidation({
             </div>
         </AuthenticatedLayout>
     );
-}   
+}
