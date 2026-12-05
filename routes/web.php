@@ -12,6 +12,8 @@ use App\Http\Controllers\ModeleDocumentController;
 use App\Http\Controllers\CompteCollaborateurController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\RhOnboardingController;
+use App\Http\Controllers\ParametrageDocumentController;
+use App\Http\Controllers\EquipeController;
 use App\Http\Controllers\Admin\CircuitValidationController;
 
 Route::get('/', function () {
@@ -77,7 +79,6 @@ Route::middleware(['auth'])->group(function () {
         ->name('rh.modeles-documents.telecharger');
 });
 
-use App\Http\Controllers\ParametrageDocumentController;
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/rh/parametrage-documents', [ParametrageDocumentController::class, 'index'])
@@ -162,10 +163,6 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         ->name('circuit-validation.destroy');
 });
 
-Route::middleware(['auth'])->group(function () {
-    Route::get('/absences/mes-demandes', [AbsenceController::class, 'mesDemandes'])
-        ->name('absences.mes-demandes');
-});
 Route::middleware(['auth'])->prefix('absences')->name('absences.')->group(function () {
     Route::get('/en-cours', [AbsenceController::class, 'demandesEnCours'])
         ->name('en-cours');
@@ -173,6 +170,11 @@ Route::middleware(['auth'])->prefix('absences')->name('absences.')->group(functi
         ->name('historique');
     Route::get('/mes-interims', [AbsenceController::class, 'mesInterims'])
         ->name('mes-interims');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/equipe/mes-collaborateurs', [EquipeController::class, 'mesCollaborateurs'])
+        ->name('equipe.mes-collaborateurs');
 });
 
 require __DIR__.'/auth.php';
