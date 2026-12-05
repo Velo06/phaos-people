@@ -162,4 +162,17 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         ->name('circuit-validation.destroy');
 });
 
+Route::middleware(['auth'])->group(function () {
+    Route::get('/absences/mes-demandes', [AbsenceController::class, 'mesDemandes'])
+        ->name('absences.mes-demandes');
+});
+Route::middleware(['auth'])->prefix('absences')->name('absences.')->group(function () {
+    Route::get('/en-cours', [AbsenceController::class, 'demandesEnCours'])
+        ->name('en-cours');
+    Route::get('/historique', [AbsenceController::class, 'historiqueDemandes'])
+        ->name('historique');
+    Route::get('/mes-interims', [AbsenceController::class, 'mesInterims'])
+        ->name('mes-interims');
+});
+
 require __DIR__.'/auth.php';
