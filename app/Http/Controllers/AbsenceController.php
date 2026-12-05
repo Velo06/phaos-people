@@ -47,15 +47,18 @@ class AbsenceController extends Controller
     public function store(Request $request)
     {
         $user = auth()->user();
+        $demandeur = Personnel::with('utilisateur.role')->findOrFail($user->id_personnel);
         $typeAbsence = TypeAbsence::findOrFail($request->id_type_absence);
         $typePermission = $request->id_type_permission
             ? TypePermission::find($request->id_type_permission)
             : null;
-        $premiereEtape = CircuitValidation::premiereEtape('ABSENCE');
+        $roleIdDemandeur = (int) ($user->id_role ?? $user->role?->id);
+        $premiereEtape = CircuitValidation::prochaineEtapeApplicable('ABSENCE', $demandeur, 0);
+        $estAutoValidee = $premiereEtape === null;
         while ($premiereEtape && (int) $premiereEtape->id_role_responsable === (int) $user->id_role) {
             $premiereEtape = $premiereEtape->etapeSuivante();
         }
-        $statutInitial = StatutAbsence::where('code', 'EN_ATTENTE')->firstOrFail();
+        $statutInitial = StatutAbsence::where('code', $estAutoValidee ? 'VALIDE' : 'EN_ATTENTE')->firstOrFail();
 
         // 1. Construction dynamique des règles de validation
         $rules = [
@@ -114,40 +117,67 @@ class AbsenceController extends Controller
         }
 
         // 3. Enregistrement transactionnel
-        DB::transaction(function () use ($request, $validated, $debut, $fin, $nbJours, $horsDelai, $premiereEtape) {
+        DB::transaction(function () use (
+            $request,
+            $validated,
+            $debut,
+            $fin,
+            $horsDelai,
+            $premiereEtape,
+            $estAutoValidee,
+            $statutInitial,
+            $user
+        ) {
             $cheminPj = null;
             if ($request->hasFile('piece_jointe')) {
                 $cheminPj = $request->file('piece_jointe')->store('justificatifs_absences', 'public');
             }
 
-            $statutInitial = StatutAbsence::where('code', 'EN_ATTENTE')->firstOrFail();
-            $idPersonnel = auth()->user()->id_personnel;
-
             $demande = DemandeAbsence::create([
-                'id_personnel' => $idPersonnel,
+                'id_personnel' => $user->id_personnel,
                 'id_type_absence' => $validated['id_type_absence'],
                 'id_type_permission' => $validated['id_type_permission'] ?? null,
                 'date_debut' => $debut->toDateString(),
                 'date_fin' => $fin->toDateString(),
                 'heure_debut' => $validated['heure_debut'] ?? null,
                 'heure_fin' => $validated['heure_fin'] ?? null,
-                // 'nombre_jours' => $nbJours,
                 'hors_delai' => $horsDelai,
                 'id_interim' => $validated['id_interim'] ?? null,
                 'passation' => $validated['passation'] ?? null,
                 'id_statut' => $statutInitial->id,
+                'etape_circuit_courant' => $premiereEtape?->id, // null si auto-validée (Option A)
                 'motif' => $validated['motif'] ?? null,
                 'piece_jointe' => $cheminPj,
-                'etape_circuit_courant' => $premiereEtape?->id,
             ]);
 
-            // DB::table('historique_statut_demande_absence')->insert([
-            //     'id_demande' => $demande->id,
-            //     'id_statut' => $statutInitial->id,
-            //     'date_heure' => now(),
-            //     'id_responsable' => null,
-            //     'etape_circuit_validation' => $premiereEtape->id,
-            // ]);
+            $commentaireInit = $estAutoValidee
+                ? 'Demande validée automatiquement (aucune étape de validation supérieure applicable).'
+                : ($horsDelai ? 'Demande soumise hors délai de prévenance (en retard)' : null);
+
+            DB::table('historique_statut_demande_absence')->insert([
+                'id_demande' => $demande->id,
+                'id_statut' => $statutInitial->id,
+                'etape_circuit_courant' => $premiereEtape?->id,
+                'date_heure' => now(),
+                'id_responsable' => $estAutoValidee ? $user->id_personnel : null,
+                'commentaire' => $commentaireInit,
+            ]);
+
+            // Si auto-validée et type = CONGE -> déduire immédiatement le solde de congés
+            if ($estAutoValidee) {
+                $demande->loadMissing('typeAbsence');
+                if ($demande->typeAbsence?->code === 'CONGE') {
+                    $joursADeduire = (float) ($debut->copy()->startOfDay()->diffInDays($fin->copy()->startOfDay()) + 1);
+                    $solde = SoldeConge::lockForUpdate()
+                        ->where('id_personnel', $demande->id_personnel)
+                        ->where('annee', $debut->year)
+                        ->first();
+
+                    if ($solde) {
+                        $solde->increment('solde_pris', $joursADeduire);
+                    }
+                }
+            }
         });
 
         $message = $horsDelai

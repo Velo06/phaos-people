@@ -236,21 +236,42 @@ class CircuitValidationController extends Controller
             return;
         }
 
-        $demandesEnAttente = DemandeAbsence::with('personnel.utilisateur')
+        $demandesEnAttente = DemandeAbsence::with(['personnel.utilisateur.role', 'typeAbsence'])
             ->whereHas('statut', fn ($q) => $q->where('code', 'EN_ATTENTE'))
             ->get();
 
+        $statutValide = StatutAbsence::where('code', 'VALIDE')->first();
+
         foreach ($demandesEnAttente as $demande) {
-            $roleIdDemandeur = $demande->personnel?->utilisateur?->id_role;
-            $etape = CircuitValidation::premiereEtape('ABSENCE');
+            $etape = CircuitValidation::prochaineEtapeApplicable('ABSENCE', $demande->personnel, 0);
 
-            while ($etape && $roleIdDemandeur && (int) $etape->id_role_responsable === (int) $roleIdDemandeur) {
-                $etape = $etape->etapeSuivante();
+            if ($etape === null && $statutValide) {
+                // Plus aucune étape applicable -> auto-validation
+                $demande->update([
+                    'id_statut' => $statutValide->id,
+                    'etape_circuit_courant' => null,
+                ]);
+
+                if ($demande->typeAbsence?->code === 'CONGE' && $demande->date_debut) {
+                    $debut = Carbon::parse($demande->date_debut)->startOfDay();
+                    $fin = $demande->date_fin ? Carbon::parse($demande->date_fin)->startOfDay() : $debut->copy();
+                    $joursADeduire = (float) ($debut->diffInDays($fin) + 1);
+
+                    $solde = SoldeConge::lockForUpdate()
+                        ->where('id_personnel', $demande->id_personnel)
+                        ->where('annee', $debut->year)
+                        ->first();
+
+                    if ($solde) {
+                        $solde->increment('solde_pris', $joursADeduire);
+                    }
+                }
+            } else {
+                $demande->update([
+                    'etape_circuit_courant' => $etape?->id,
+                ]);
             }
-
-            $demande->update([
-                'etape_circuit_courant' => $etape?->id,
-            ]);
         }
     }
+
 }

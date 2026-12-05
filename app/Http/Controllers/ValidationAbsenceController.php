@@ -80,20 +80,53 @@ class ValidationAbsenceController extends Controller
             'etapeCourante.roleResponsable',
         ])->orderByDesc('date_heure_demande');
 
+        $etapesChefIds = $etapesUser
+            ->filter(fn ($e) => CircuitValidation::estEtapeChefHierarchique($e))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $etapesGlobalesIds = $etapesUser
+            ->reject(fn ($e) => CircuitValidation::estEtapeChefHierarchique($e))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
         if ($filtre === 'a_traiter') {
             $query->whereNotNull('etape_circuit_courant')
-                  ->whereIn('etape_circuit_courant', $etapeIdsUser)
-                  ->whereHas('statut', fn ($q) => $q->whereNotIn('code', self::STATUTS_CLOTURES));
+                // Exclure les propres demandes du validateur connecté
+                ->where('id_personnel', '!=', $utilisateur->id_personnel)
+                ->whereHas('statut', fn ($q) => $q->whereNotIn('code', self::STATUTS_CLOTURES))
+                ->where(function ($q) use ($etapesChefIds, $etapesGlobalesIds, $utilisateur) {
+                    if (!empty($etapesGlobalesIds)) {
+                        $q->whereIn('etape_circuit_courant', $etapesGlobalesIds);
+                    }
+                    if (!empty($etapesChefIds)) {
+                        $q->orWhere(function ($sub) use ($etapesChefIds, $utilisateur) {
+                            $sub->whereIn('etape_circuit_courant', $etapesChefIds)
+                                ->whereHas('personnel', fn ($p) => $p->where('id_chef_hierarchique', $utilisateur->id_personnel));
+                        });
+                    }
+                });
         } else {
-            $query->where(function ($q) use ($utilisateur) {
-                $q->whereHas('historiques', fn ($h) => $h->where('id_responsable', $utilisateur->id_personnel))
-                  ->orWhereHas('statut', fn ($s) => $s->whereIn('code', self::STATUTS_CLOTURES));
+            $query->where(function ($q) use ($utilisateur, $etapesGlobalesIds) {
+                // Demandes où l'utilisateur a enregistré une décision
+                $q->whereHas('historiques', fn ($h) => $h->where('id_responsable', $utilisateur->id_personnel));
+
+                if (!empty($etapesGlobalesIds)) {
+                    // Validateur global (RH / Direction) : voit aussi toutes les demandes clôturées
+                    $q->orWhereHas('statut', fn ($s) => $s->whereIn('code', self::STATUTS_CLOTURES));
+                } else {
+                    // Chef hiérarchique uniquement : voit les demandes clôturées de ses subordonnés
+                    $q->orWhere(function ($sub) use ($utilisateur) {
+                        $sub->whereHas('statut', fn ($s) => $s->whereIn('code', self::STATUTS_CLOTURES))
+                            ->whereHas('personnel', fn ($p) => $p->where('id_chef_hierarchique', $utilisateur->id_personnel));
+                    });
+                }
             });
         }
 
         $demandes = $query->get()->map(function ($d) use ($etapeIdsUser, $utilisateur) {
-            $estCloturee = in_array($d->statut?->code, self::STATUTS_CLOTURES, true);
-
             return [
                 'id' => $d->id,
                 'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
@@ -118,10 +151,8 @@ class ValidationAbsenceController extends Controller
                     'ordre' => $d->etapeCourante->ordre,
                     'libelle' => $d->etapeCourante->libelle,
                 ] : null,
-                'peut_agir' => !$estCloturee
-                    && $d->etape_circuit_courant !== null
-                    && in_array((int) $d->etape_circuit_courant, $etapeIdsUser, true)
-                    && (int) $d->id_personnel !== (int) $utilisateur->id_personnel,
+                'peut_agir' => in_array((int) $d->etape_circuit_courant, $etapeIdsUser, true)
+                    && $this->peutValiderEtapePourDemande($utilisateur, $d, $d->etapeCourante),
             ];
         });
 
@@ -158,7 +189,12 @@ class ValidationAbsenceController extends Controller
             ]);
         }
 
-        $demande = DemandeAbsence::with(['typeAbsence', 'statut', 'etapeCourante'])->findOrFail((int) $id);
+        $demande = DemandeAbsence::with([
+            'personnel.utilisateur',
+            'typeAbsence',
+            'statut',
+            'etapeCourante',
+        ])->findOrFail((int) $id);
 
         if (in_array($demande->statut?->code, self::STATUTS_CLOTURES, true)) {
             return back()->with('error', 'Cette demande a déjà été traitée.');
@@ -196,7 +232,17 @@ class ValidationAbsenceController extends Controller
             }
 
             // 2. VALIDATION -> vérifier s'il existe une étape suivante
-            $etapeSuivante = $etapeCourante->etapeSuivante();
+            $roleIdDemandeur = (int) (
+                $demande->personnel?->utilisateur?->id_role
+                ?? $demande->personnel?->utilisateur?->role?->id
+            );
+
+            // Saute automatiquement l'étape RH si le demandeur est RH, et passe directement à Direction
+            $etapeSuivante = CircuitValidation::prochaineEtapeApplicable(
+                'ABSENCE',
+                $demande->personnel,
+                (int) $etapeCourante->ordre
+            );
 
             if ($etapeSuivante) {
                 // Validation intermédiaire : au moins une validation a eu lieu -> EN_COURS
@@ -255,5 +301,30 @@ class ValidationAbsenceController extends Controller
             : 'La demande a été refusée.';
 
         return back()->with('success', $msg);
+    }
+
+    // Méthode helper dans ValidationAbsenceController
+    private function peutValiderEtapePourDemande($utilisateur, DemandeAbsence $demande, ?CircuitValidation $etape): bool
+    {
+        if (!$etape || in_array($demande->statut?->code, self::STATUTS_CLOTURES, true)) {
+            return false;
+        }
+
+        // Interdiction d'auto-validation manuelle
+        if ((int) $demande->id_personnel === (int) $utilisateur->id_personnel) {
+            return false;
+        }
+
+        $etape->loadMissing('roleResponsable');
+
+        // Si l'étape est celle du Chef hiérarchique, vérifier le lien hiérarchique direct N+1
+        if (CircuitValidation::estEtapeChefHierarchique($etape)) {
+            $idSuperieur = $demande->personnel?->id_superieur;
+            return !empty($idSuperieur)
+                && (int) $idSuperieur === (int) $utilisateur->id_personnel
+                && (int) $demande->id_personnel !== (int) $utilisateur->id_personnel;
+        }
+
+        return true;
     }
 }
