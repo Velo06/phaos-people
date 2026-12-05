@@ -170,6 +170,8 @@ Route::middleware(['auth'])->prefix('absences')->name('absences.')->group(functi
         ->name('historique');
     Route::get('/mes-interims', [AbsenceController::class, 'mesInterims'])
         ->name('mes-interims');
+    Route::get('/calendrier', [AbsenceController::class, 'calendrierAbsences'])
+        ->name('calendrier');
 });
 
 Route::middleware(['auth'])->group(function () {

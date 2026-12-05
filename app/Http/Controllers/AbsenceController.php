@@ -298,4 +298,62 @@ class AbsenceController extends Controller
             'demandes' => $demandes,
         ]);
     }
+
+    public function calendrierAbsences(Request $request)
+    {
+        $utilisateur = auth()->user(); // App\Models\Utilisateur
+        $idPersonnel = (int) $utilisateur->id_personnel;
+        $aujourdhui = Carbon::today()->toDateString();
+
+        // Mois ciblé (ex. "2026-12"), par défaut le mois courant
+        $moisParam = $request->input('mois', Carbon::today()->format('Y-m'));
+        try {
+            $dateMois = Carbon::createFromFormat('Y-m', $moisParam)->startOfMonth();
+        } catch (\Exception $e) {
+            $dateMois = Carbon::today()->startOfMonth();
+        }
+
+        $absences = DemandeAbsence::with([
+            'personnel',
+            'typeAbsence',
+            'typePermission',
+            'interim',
+            'statut',
+        ])
+            ->whereHas('statut', fn ($q) => $q->where('code', 'VALIDE'))
+            ->where(function ($q) use ($aujourdhui) {
+                $q->where('date_fin', '>=', $aujourdhui)
+                ->orWhere(function ($sub) use ($aujourdhui) {
+                    $sub->whereNull('date_fin')->where('date_debut', '>=', $aujourdhui);
+                });
+            })
+            ->orderBy('date_debut')
+            ->get()
+            ->map(function ($d) use ($idPersonnel) {
+                $dateDebut = Carbon::parse($d->date_debut)->toDateString();
+                $dateFin = Carbon::parse($d->date_fin ?? $d->date_debut)->toDateString();
+
+                return [
+                    'id' => $d->id,
+                    'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
+                    'id_personnel' => (int) $d->id_personnel,
+                    'est_moi' => (int) $d->id_personnel === $idPersonnel,
+                    'est_mon_interim' => (int) $d->id_interim === $idPersonnel,
+                    'interim' => $d->interim ? trim($d->interim->prenom . ' ' . $d->interim->nom) : null,
+                    'type_absence' => $d->typeAbsence?->libelle,
+                    'type_permission' => $d->typePermission?->libelle,
+                    'date_debut' => $dateDebut,
+                    'date_fin' => $dateFin,
+                    'heure_debut' => $d->heure_debut,
+                    'heure_fin' => $d->heure_fin,
+                    'passation' => $d->passation,
+                ];
+            });
+
+        return Inertia::render('Conges/CalendrierAbsences', [
+            'absences' => $absences,
+            'moisCourant' => $dateMois->format('Y-m'),
+            'aujourdhui' => $aujourdhui,
+        ]);
+    }
 }

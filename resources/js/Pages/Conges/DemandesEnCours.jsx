@@ -50,6 +50,13 @@ export default function DemandesEnCours({ demandes = [] }) {
                     >
                         <span>Passation</span>
                     </Link>
+
+                    <Link
+                        href={route('absences.calendrier')}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
+                    >
+                        <span>Voir le calendrier</span>
+                    </Link>
                 </div>
 
                 {flash?.success && (
