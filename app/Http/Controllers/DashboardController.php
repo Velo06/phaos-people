@@ -15,6 +15,18 @@ class DashboardController extends Controller
     private const STATUTS_EN_COURS = ['EN_ATTENTE', 'EN_COURS'];
     private const STATUTS_CLOTURES = ['VALIDE', 'REFUSE'];
 
+    // Dans DashboardController.php
+    public function index()
+    {
+        $user = auth()->user();
+
+        if ($user && $user->id_personnel && Personnel::where('id_chef_hierarchique', (int) $user->id_personnel)->exists()) {
+            return $this->chefHierarchique();
+        }
+
+        return $this->collaborateur();
+    }
+
     public function collaborateur()
     {
         $utilisateur = auth()->user(); // App\Models\Utilisateur
@@ -95,7 +107,7 @@ class DashboardController extends Controller
             'collaborateur' => [
                 'nom_complet' => trim(($personnel->prenom ?? '') . ' ' . ($personnel->nom ?? '')),
                 'matricule' => $personnel->matricule ?? null,
-                'poste' => $personnel->poste?->libelle ?? $personnel->poste?->nom ?? 'Collaborateur',
+                'poste' => $personnel->posteActuel?->libelle ?? $personnel->posteActuel?->nom ?? 'Collaborateur',
                 'service' => $personnel->service?->libelle ?? $personnel->service?->nom ?? null,
             ],
             'absencesSummary' => $absencesSummary,
@@ -242,6 +254,157 @@ class DashboardController extends Controller
             'etapes_faites' => $faites,
             'etapes_total' => $total,
             'prochaine_etape' => collect($etapes)->firstWhere('fait', false)['label'] ?? null,
+        ];
+    }
+
+    public function chefHierarchique()
+    {
+        $utilisateur = auth()->user(); // App\Models\Utilisateur
+        $idChef = (int) $utilisateur->id_personnel;
+        $chef = Personnel::with(['posteActuel', 'departement'])->findOrFail($idChef);
+
+        $subordonnes = Personnel::with(['posteActuel', 'departement'])
+            ->where('id_chef_hierarchique', $idChef)
+            ->orderBy('nom')
+            ->orderBy('prenom')
+            ->get();
+
+        $subordonneIds = $subordonnes->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        // 1. DEMANDES D'ABSENCE À VALIDER PAR CE CHEF HIÉRARCHIQUE
+        $etapesChefIds = CircuitValidation::with('roleResponsable')
+            ->where('circuit', 'ABSENCE')
+            ->where('est_actif', true)
+            ->get()
+            ->filter(fn ($e) => CircuitValidation::estEtapeChefHierarchique($e))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $demandesAValider = (!empty($etapesChefIds) && !empty($subordonneIds))
+            ? DemandeAbsence::with(['personnel', 'typeAbsence', 'statut', 'etapeCourante'])
+                ->whereIn('etape_circuit_courant', $etapesChefIds)
+                ->whereIn('id_personnel', $subordonneIds)
+                ->whereHas('statut', fn ($q) => $q->whereNotIn('code', self::STATUTS_CLOTURES))
+                ->orderByDesc('date_heure_demande')
+                ->get()
+            : collect();
+
+        // 2. SYNTHÈSE ONBOARDING DE L'ÉQUIPE
+        $progressionsOnboarding = $subordonnes->map(fn ($p) => $this->calculerEtatOnboarding($p));
+        $nbEquipe = $subordonnes->count();
+        $onboardingTermines = $progressionsOnboarding->where('statut', 'TERMINE')->count();
+        $onboardingEnCours = $progressionsOnboarding->where('statut', '!=', 'TERMINE')->count();
+        $tauxMoyenOnboarding = $nbEquipe > 0
+            ? (int) round($progressionsOnboarding->avg('pourcentage'))
+            : 100;
+
+        // 3. SYNTHÈSE TAUX D'ABSENTÉISME DE L'ÉQUIPE (Mois courant)
+        $debutMois = Carbon::today()->startOfMonth();
+        $finMois = Carbon::today()->endOfMonth();
+        $statsAbsenteisme = $this->calculerStatsAbsenteismeEquipe($subordonneIds, $debutMois, $finMois);
+
+        return Inertia::render('Dashboard/ChefHierarchique', [
+            'chef' => [
+                'nom_complet' => trim(($chef->prenom ?? '') . ' ' . ($chef->nom ?? '')),
+                'poste' => $chef->posteActuel?->libelle ?? $chef->posteActuel?->nom ?? 'Responsable hiérarchique',
+                'service' => $chef->service?->libelle ?? $chef->service?->nom ?? null,
+                'effectif_equipe' => $nbEquipe,
+            ],
+            'validationsSummary' => [
+                'a_valider_count' => $demandesAValider->count(),
+                'dernieres_demandes' => $demandesAValider->take(4)->map(fn ($d) => [
+                    'id' => $d->id,
+                    'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
+                    'type_absence' => $d->typeAbsence?->libelle,
+                    'date_debut' => $d->date_debut,
+                    'date_fin' => $d->date_fin ?? $d->date_debut,
+                    'hors_delai' => (bool) $d->hors_delai,
+                ])->all(),
+            ],
+            'onboardingEquipeSummary' => [
+                'taux_moyen' => $tauxMoyenOnboarding,
+                'termines_count' => $onboardingTermines,
+                'en_cours_count' => $onboardingEnCours,
+                'total_equipe' => $nbEquipe,
+            ],
+            'absenteismeEquipeSummary' => [
+                'mois_libelle' => $debutMois->translatedFormat('F Y'),
+                'taux_absenteisme' => $statsAbsenteisme['taux_global'],
+                'jours_absence_total' => $statsAbsenteisme['jours_absence_total'],
+                'jours_ouvrables_equipe' => $statsAbsenteisme['jours_ouvrables_equipe'],
+                'collaborateurs_absents_count' => $statsAbsenteisme['collaborateurs_concernes'],
+            ],
+        ]);
+    }
+
+    private function calculerStatsAbsenteismeEquipe(array $subordonneIds, Carbon $debutMois, Carbon $finMois): array
+    {
+        $nbEffectif = count($subordonneIds);
+        if ($nbEffectif === 0) {
+            return [
+                'taux_global' => 0.0,
+                'jours_absence_total' => 0.0,
+                'jours_ouvrables_equipe' => 0,
+                'collaborateurs_concernes' => 0,
+            ];
+        }
+
+        // Jours ouvrés théoriques du mois (Lundi -> Vendredi)
+        $joursOuvresMois = 0;
+        $cursor = $debutMois->copy();
+        while ($cursor->lte($finMois)) {
+            if ($cursor->isWeekday()) {
+                $joursOuvresMois++;
+            }
+            $cursor->addDay();
+        }
+
+        $joursOuvrablesEquipe = $joursOuvresMois * $nbEffectif;
+
+        $absencesValidees = DemandeAbsence::with('typeAbsence')
+            ->whereIn('id_personnel', $subordonneIds)
+            ->whereHas('statut', fn ($q) => $q->where('code', 'VALIDE'))
+            ->where('date_debut', '<=', $finMois->toDateString())
+            ->where(function ($q) use ($debutMois) {
+                $q->where('date_fin', '>=', $debutMois->toDateString())
+                ->orWhere(fn ($sub) => $sub->whereNull('date_fin')->where('date_debut', '>=', $debutMois->toDateString()));
+            })
+            ->get();
+
+        $joursAbsenceTotal = 0.0;
+        $idsConcernes = [];
+
+        foreach ($absencesValidees as $abs) {
+            $d1 = Carbon::parse($abs->date_debut)->startOfDay()->max($debutMois);
+            $d2 = Carbon::parse($abs->date_fin ?? $abs->date_debut)->startOfDay()->min($finMois);
+
+            if ($d2->gte($d1)) {
+                $jours = 0;
+                $c = $d1->copy();
+                while ($c->lte($d2)) {
+                    if ($c->isWeekday()) {
+                        $jours++;
+                    }
+                    $c->addDay();
+                }
+
+                if ($jours > 0) {
+                    $joursAbsenceTotal += $jours;
+                    $idsConcernes[(int) $abs->id_personnel] = true;
+                }
+            }
+        }
+
+        $tauxGlobal = $joursOuvrablesEquipe > 0
+            ? round(($joursAbsenceTotal / $joursOuvrablesEquipe) * 100, 1)
+            : 0.0;
+
+        return [
+            'taux_global' => $tauxGlobal,
+            'jours_absence_total' => $joursAbsenceTotal,
+            'jours_ouvrables_equipe' => $joursOuvrablesEquipe,
+            'collaborateurs_concernes' => count($idsConcernes),
         ];
     }
 }

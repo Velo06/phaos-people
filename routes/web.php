@@ -22,9 +22,9 @@ Route::get('/', function () {
 });
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard', function () {
-        return Inertia::render('Dashboard');
-    })->name('dashboard');
+    // Route::get('/dashboard', function () {
+    //     return Inertia::render('Dashboard');
+    // })->name('dashboard');
 
     Route::get('/conges/demande', [AbsenceController::class, 'create'])->name('conges.create');
     Route::post('/conges/demande', [AbsenceController::class, 'store'])->name('conges.store');
@@ -181,8 +181,19 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'collaborateur'])
-        ->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/chef-hierarchique', [DashboardController::class, 'chefHierarchique'])->name('dashboard.chef');
+});
+
+Route::middleware(['auth'])->group(function () {
+
+    // Pages de détail hors dashboard
+    Route::prefix('equipe')->name('equipe.')->group(function () {
+        Route::get('/suivi-onboarding', [EquipeController::class, 'suiviOnboarding'])
+            ->name('onboarding');
+        Route::get('/taux-absenteisme', [EquipeController::class, 'tauxAbsenteisme'])
+            ->name('absenteisme');
+    });
 });
 
 require __DIR__.'/auth.php';

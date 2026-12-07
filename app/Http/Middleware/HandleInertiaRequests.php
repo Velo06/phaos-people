@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\CircuitValidation;
+use App\Models\Personnel;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -43,6 +44,9 @@ class HandleInertiaRequests extends Middleware
                     ->where('est_actif', true)
                     ->where('id_role_responsable', $user->id_role)
                     ->exists()
+                : false,
+            'est_chef_hierarchique' => fn () => ($user && $user->id_personnel)
+                ? Personnel::where('id_chef_hierarchique', (int) $user->id_personnel)->exists()
                 : false,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

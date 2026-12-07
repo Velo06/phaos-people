@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Personnel;
+use App\Models\DemandeAbsence;
 use Carbon\Carbon;
 use Inertia\Inertia;
+use Illuminate\Http\Request;
 
 class EquipeController extends Controller
 {
@@ -62,6 +64,185 @@ class EquipeController extends Controller
 
         return Inertia::render('Equipe/MesCollaborateurs', [
             'collaborateurs' => $collaborateurs,
+        ]);
+    }
+
+    /**
+     * Détail Suivi Onboarding de l'équipe (hors dashboard)
+     */
+    public function suiviOnboarding()
+    {
+        $idChef = (int) auth()->user()->id_personnel;
+
+        $subordonnes = Personnel::with(['posteActuel', 'departement'])
+            ->where('id_chef_hierarchique', $idChef)
+            ->orderBy('nom')
+            ->orderBy('prenom')
+            ->get();
+
+        $collaborateurs = $subordonnes->map(function ($p) {
+            $etapes = $this->evaluerEtapesOnboarding($p);
+            $total = count($etapes);
+            $faites = collect($etapes)->where('fait', true)->count();
+            $pourcentage = $total > 0 ? (int) round(($faites / $total) * 100) : 100;
+
+            return [
+                'id' => $p->id,
+                'matricule' => $p->matricule ?? null,
+                'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
+                'poste' => $p->posteActuel?->libelle ?? $p->posteActuel?->nom ?? '—',
+                'service' => $p->departement?->libelle ?? $p->departement?->nom ?? '—',
+                'date_embauche' => $p->date_embauche ?? $p->date_entree ?? null,
+                'statut' => $pourcentage >= 100 ? 'TERMINE' : ($pourcentage > 0 ? 'EN_COURS' : 'NON_DEMARRE'),
+                'pourcentage' => $pourcentage,
+                'etapes_faites' => $faites,
+                'etapes_total' => $total,
+                'etapes' => $etapes,
+            ];
+        });
+
+        return Inertia::render('Equipe/SuiviOnboarding', [
+            'collaborateurs' => $collaborateurs,
+        ]);
+    }
+
+    private function evaluerEtapesOnboarding(Personnel $personnel): array
+    {
+        if (method_exists($personnel, 'onboarding') && $personnel->onboarding) {
+            $etapes = method_exists($personnel->onboarding, 'etapes')
+                ? $personnel->onboarding->etapes
+                : collect();
+
+            if ($etapes->isNotEmpty()) {
+                return $etapes->map(fn ($e) => [
+                    'label' => $e->libelle,
+                    'fait' => (bool) $e->est_termine,
+                ])->values()->all();
+            }
+        }
+
+        return [
+            ['label' => 'Création du compte SIRH', 'fait' => true],
+            ['label' => 'Affectation poste & service', 'fait' => !empty($personnel->id_poste)],
+            ['label' => 'Validation du dossier administratif', 'fait' => !empty($personnel->cin) || !empty($personnel->numero_cnaps)],
+            ['label' => 'Remise des équipements & accès', 'fait' => !empty($personnel->email)],
+        ];
+    }
+
+    /**
+     * Détail Taux d'Absentéisme de l'équipe (hors dashboard)
+     */
+    public function tauxAbsenteisme(Request $request)
+    {
+        $idChef = (int) auth()->user()->id_personnel;
+        $moisParam = $request->input('mois', Carbon::today()->format('Y-m'));
+
+        try {
+            $debutMois = Carbon::createFromFormat('Y-m', $moisParam)->startOfMonth();
+        } catch (\Exception $e) {
+            $debutMois = Carbon::today()->startOfMonth();
+        }
+        $finMois = $debutMois->copy()->endOfMonth();
+
+        // Calcul des jours ouvrés du mois (Lun -> Ven)
+        $joursOuvresMois = 0;
+        $cursor = $debutMois->copy();
+        while ($cursor->lte($finMois)) {
+            if ($cursor->isWeekday()) {
+                $joursOuvresMois++;
+            }
+            $cursor->addDay();
+        }
+
+        $subordonnes = Personnel::with(['posteActuel', 'departement'])
+            ->where('id_chef_hierarchique', $idChef)
+            ->orderBy('nom')
+            ->orderBy('prenom')
+            ->get();
+
+        $subordonneIds = $subordonnes->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $absencesValidees = !empty($subordonneIds)
+            ? DemandeAbsence::with(['typeAbsence'])
+                ->whereIn('id_personnel', $subordonneIds)
+                ->whereHas('statut', fn ($q) => $q->where('code', 'VALIDE'))
+                ->where('date_debut', '<=', $finMois->toDateString())
+                ->where(function ($q) use ($debutMois) {
+                    $q->where('date_fin', '>=', $debutMois->toDateString())
+                      ->orWhere(fn ($sub) => $sub->whereNull('date_fin')->where('date_debut', '>=', $debutMois->toDateString()));
+                })
+                ->get()
+            : collect();
+
+        // Regroupement par type d'absence et par collaborateur
+        $parType = [];
+        $joursParCollaborateur = [];
+
+        foreach ($absencesValidees as $abs) {
+            $d1 = Carbon::parse($abs->date_debut)->startOfDay()->max($debutMois);
+            $d2 = Carbon::parse($abs->date_fin ?? $abs->date_debut)->startOfDay()->min($finMois);
+
+            $jours = 0;
+            $c = $d1->copy();
+            while ($c->lte($d2)) {
+                if ($c->isWeekday()) {
+                    $jours++;
+                }
+                $c->addDay();
+            }
+
+            if ($jours <= 0) {
+                continue;
+            }
+
+            $pid = (int) $abs->id_personnel;
+            $joursParCollaborateur[$pid] = ($joursParCollaborateur[$pid] ?? 0) + $jours;
+
+            $libelleType = $abs->typeAbsence?->libelle ?? 'Autre';
+            $parType[$libelleType] = ($parType[$libelleType] ?? 0) + $jours;
+        }
+
+        $detailsCollaborateurs = $subordonnes->map(function ($p) use ($joursParCollaborateur, $joursOuvresMois) {
+            $joursAbs = (float) ($joursParCollaborateur[(int) $p->id] ?? 0);
+            $tauxIndividuel = $joursOuvresMois > 0
+                ? round(($joursAbs / $joursOuvresMois) * 100, 1)
+                : 0.0;
+
+            return [
+                'id' => $p->id,
+                'matricule' => $p->matricule ?? null,
+                'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
+                'poste' => $p->posteActuel?->libelle ?? $p->posteActuel?->nom ?? '—',
+                'service' => $p->departement?->libelle ?? $p->departement?->nom ?? '—',
+                'jours_absence' => $joursAbs,
+                'jours_ouvrables' => $joursOuvresMois,
+                'taux_absenteisme' => $tauxIndividuel,
+            ];
+        })->sortByDesc('taux_absenteisme')->values();
+
+        $totalJoursAbsence = $detailsCollaborateurs->sum('jours_absence');
+        $totalJoursOuvrables = $joursOuvresMois * $subordonnes->count();
+        $tauxGlobal = $totalJoursOuvrables > 0
+            ? round(($totalJoursAbsence / $totalJoursOuvrables) * 100, 1)
+            : 0.0;
+
+        $repartitionTypes = collect($parType)->map(fn ($jours, $type) => [
+            'type' => $type,
+            'jours' => $jours,
+        ])->values()->all();
+
+        return Inertia::render('Equipe/TauxAbsenteisme', [
+            'moisSelectionne' => $debutMois->format('Y-m'),
+            'moisLibelle' => $debutMois->translatedFormat('F Y'),
+            'synthese' => [
+                'taux_global' => $tauxGlobal,
+                'total_jours_absence' => $totalJoursAbsence,
+                'total_jours_ouvrables' => $totalJoursOuvrables,
+                'jours_ouvres_mois' => $joursOuvresMois,
+                'effectif' => $subordonnes->count(),
+            ],
+            'repartitionTypes' => $repartitionTypes,
+            'collaborateurs' => $detailsCollaborateurs,
         ]);
     }
 }
