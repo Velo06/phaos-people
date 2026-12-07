@@ -15,6 +15,7 @@ use App\Http\Controllers\RhOnboardingController;
 use App\Http\Controllers\ParametrageDocumentController;
 use App\Http\Controllers\EquipeController;
 use App\Http\Controllers\Admin\CircuitValidationController;
+use App\Http\Controllers\DashboardController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -177,6 +178,11 @@ Route::middleware(['auth'])->prefix('absences')->name('absences.')->group(functi
 Route::middleware(['auth'])->group(function () {
     Route::get('/equipe/mes-collaborateurs', [EquipeController::class, 'mesCollaborateurs'])
         ->name('equipe.mes-collaborateurs');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'collaborateur'])
+        ->name('dashboard');
 });
 
 require __DIR__.'/auth.php';

@@ -1,0 +1,247 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\CircuitValidation;
+use App\Models\DemandeAbsence;
+use App\Models\Personnel;
+use App\Models\SoldeConge;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
+
+class DashboardController extends Controller
+{
+    private const STATUTS_EN_COURS = ['EN_ATTENTE', 'EN_COURS'];
+    private const STATUTS_CLOTURES = ['VALIDE', 'REFUSE'];
+
+    public function collaborateur()
+    {
+        $utilisateur = auth()->user(); // App\Models\Utilisateur
+        $idPersonnel = (int) $utilisateur->id_personnel;
+        $annee = Carbon::today()->year;
+
+        $personnel = Personnel::with(['posteActuel', 'departement', 'utilisateur.role'])
+            ->findOrFail($idPersonnel);
+
+        // =========================================================================
+        // 1. ABSENCES & VALIDATIONS
+        // =========================================================================
+        $soldeAnnee = SoldeConge::where('id_personnel', $idPersonnel)
+            ->where('annee', $annee)
+            ->first();
+
+        $soldeDisponible = $soldeAnnee
+            ? ((float) $soldeAnnee->solde_acquis + (float) $soldeAnnee->reliquat_precedent - (float) $soldeAnnee->solde_pris)
+            : 0.0;
+
+        $mesDemandes = DemandeAbsence::with(['typeAbsence', 'statut', 'etapeCourante'])
+            ->where('id_personnel', $idPersonnel)
+            ->orderByDesc('date_heure_demande')
+            ->get();
+
+        $demandesEnCours = $mesDemandes
+            ->filter(fn ($d) => in_array($d->statut?->code, self::STATUTS_EN_COURS, true))
+            ->values();
+
+        $nbValidees = $mesDemandes->filter(fn ($d) => $d->statut?->code === 'VALIDE')->count();
+        $nbRefusees = $mesDemandes->filter(fn ($d) => $d->statut?->code === 'REFUSE')->count();
+
+        $nbInterimsAVenir = DemandeAbsence::where('id_interim', $idPersonnel)
+            ->whereHas('statut', fn ($q) => $q->where('code', 'VALIDE'))
+            ->where(function ($q) {
+                $today = Carbon::today()->toDateString();
+                $q->where('date_fin', '>=', $today)
+                  ->orWhere(fn ($sub) => $sub->whereNull('date_fin')->where('date_debut', '>=', $today));
+            })
+            ->count();
+
+        // Vérifier si le collaborateur a également des validations à traiter (Chef hiérarchique / Validateur)
+        $nbValidationsATraiter = $this->compterValidationsATraiter($utilisateur, $idPersonnel);
+
+        $absencesSummary = [
+            'solde_disponible' => $soldeDisponible,
+            'solde_pris' => (float) ($soldeAnnee?->solde_pris ?? 0),
+            'en_cours_count' => $demandesEnCours->count(),
+            'validees_count' => $nbValidees,
+            'refusees_count' => $nbRefusees,
+            'interims_a_venir_count' => $nbInterimsAVenir,
+            'validations_a_traiter_count' => $nbValidationsATraiter,
+            'dernieres_en_cours' => $demandesEnCours->take(3)->map(fn ($d) => [
+                'id' => $d->id,
+                'type_absence' => $d->typeAbsence?->libelle,
+                'date_debut' => $d->date_debut,
+                'date_fin' => $d->date_fin ?? $d->date_debut,
+                'statut_code' => $d->statut?->code,
+                'statut_libelle' => $d->statut?->libelle,
+                'etape_courante' => $d->etapeCourante ? [
+                    'ordre' => $d->etapeCourante->ordre,
+                    'libelle' => $d->etapeCourante->libelle,
+                ] : null,
+            ])->all(),
+        ];
+
+        // =========================================================================
+        // 2. COMPLÉTUDE DU DOSSIER RH
+        // =========================================================================
+        $dossierSummary = $this->calculerCompletudeDossier($personnel);
+
+        // =========================================================================
+        // 3. ÉTAT ONBOARDING
+        // =========================================================================
+        $onboardingSummary = $this->calculerEtatOnboarding($personnel);
+
+        return Inertia::render('Dashboard/Collaborateur', [
+            'collaborateur' => [
+                'nom_complet' => trim(($personnel->prenom ?? '') . ' ' . ($personnel->nom ?? '')),
+                'matricule' => $personnel->matricule ?? null,
+                'poste' => $personnel->poste?->libelle ?? $personnel->poste?->nom ?? 'Collaborateur',
+                'service' => $personnel->service?->libelle ?? $personnel->service?->nom ?? null,
+            ],
+            'absencesSummary' => $absencesSummary,
+            'dossierSummary' => $dossierSummary,
+            'onboardingSummary' => $onboardingSummary,
+        ]);
+    }
+
+    private function compterValidationsATraiter($utilisateur, int $idPersonnel): int
+    {
+        $roleId = $utilisateur->id_role ?? $utilisateur->role?->id;
+        $estChef = Personnel::where('id_chef_hierarchique', $idPersonnel)->exists();
+
+        $etapesUser = CircuitValidation::with('roleResponsable')
+            ->where('circuit', 'ABSENCE')
+            ->where('est_actif', true)
+            ->get()
+            ->filter(function ($etape) use ($roleId, $estChef) {
+                if ($roleId !== null && (int) $etape->id_role_responsable === (int) $roleId) {
+                    return true;
+                }
+                return CircuitValidation::estEtapeChefHierarchique($etape) && $estChef;
+            });
+
+        if ($etapesUser->isEmpty()) {
+            return 0;
+        }
+
+        $etapesChefIds = $etapesUser
+            ->filter(fn ($e) => CircuitValidation::estEtapeChefHierarchique($e))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $etapesGlobalesIds = $etapesUser
+            ->reject(fn ($e) => CircuitValidation::estEtapeChefHierarchique($e))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return DemandeAbsence::whereNotNull('etape_circuit_courant')
+            ->where('id_personnel', '!=', $idPersonnel)
+            ->whereHas('statut', fn ($q) => $q->whereNotIn('code', self::STATUTS_CLOTURES))
+            ->where(function ($q) use ($etapesChefIds, $etapesGlobalesIds, $idPersonnel) {
+                if (!empty($etapesGlobalesIds)) {
+                    $q->whereIn('etape_circuit_courant', $etapesGlobalesIds);
+                }
+                if (!empty($etapesChefIds)) {
+                    $q->orWhere(function ($sub) use ($etapesChefIds, $idPersonnel) {
+                        $sub->whereIn('etape_circuit_courant', $etapesChefIds)
+                            ->whereHas('personnel', fn ($p) => $p->where('id_chef_hierarchique', $idPersonnel));
+                    });
+                }
+            })
+            ->count();
+    }
+
+    private function calculerCompletudeDossier(Personnel $personnel): array
+    {
+        // Liste des champs / pièces attendus (seuls ceux existants sur le modèle/table sont évalués)
+        $criteres = [
+            ['champ' => 'telephone', 'label' => 'Numéro de téléphone'],
+            ['champ' => 'email', 'label' => 'Adresse e-mail'],
+            ['champ' => 'adresse', 'label' => 'Adresse postale'],
+            ['champ' => 'date_naissance', 'label' => 'Date de naissance'],
+            ['champ' => 'cin', 'label' => 'Numéro CIN / Passeport'],
+            ['champ' => 'numero_cnaps', 'label' => 'Numéro CNaPS'],
+            ['champ' => 'rib', 'label' => 'Coordonnées bancaires (RIB)'],
+            ['champ' => 'contact_urgence_nom', 'label' => 'Contact d’urgence'],
+        ];
+
+        $colonnesTable = Schema::getColumnListing($personnel->getTable());
+        $itemsEvalues = [];
+
+        foreach ($criteres as $c) {
+            if (in_array($c['champ'], $colonnesTable, true)) {
+                $val = $personnel->{$c['champ']};
+                $itemsEvalues[] = [
+                    'label' => $c['label'],
+                    'complet' => !empty(trim((string) $val)),
+                ];
+            }
+        }
+
+        // Fallback si la table utilise d'autres noms de colonnes
+        if (empty($itemsEvalues)) {
+            $itemsEvalues = [
+                ['label' => 'Identité & état civil', 'complet' => !empty($personnel->nom) && !empty($personnel->prenom)],
+                ['label' => 'Affectation poste', 'complet' => !empty($personnel->id_poste)],
+                ['label' => 'Rattachement hiérarchique', 'complet' => !empty($personnel->id_chef_hierarchique)],
+            ];
+        }
+
+        $total = count($itemsEvalues);
+        $completes = collect($itemsEvalues)->where('complet', true)->count();
+        $manquants = collect($itemsEvalues)->where('complet', false)->pluck('label')->values()->all();
+        $pourcentage = $total > 0 ? (int) round(($completes / $total) * 100) : 100;
+
+        return [
+            'pourcentage' => $pourcentage,
+            'completes' => $completes,
+            'total' => $total,
+            'manquants' => $manquants,
+            'est_complet' => $pourcentage === 100,
+        ];
+    }
+
+    private function calculerEtatOnboarding(Personnel $personnel): array
+    {
+        // Si une relation onboarding / tachesOnboarding existe sur Personnel, on l'exploite dynamiquement
+        if (method_exists($personnel, 'onboarding') && $personnel->onboarding) {
+            $ob = $personnel->onboarding;
+            $etapes = method_exists($ob, 'etapes') ? $ob->etapes : collect();
+            $total = $etapes->count();
+            $faites = $etapes->where('est_termine', true)->count();
+            $pourcentage = $total > 0 ? (int) round(($faites / $total) * 100) : (int) ($ob->progression ?? 100);
+
+            return [
+                'statut' => $pourcentage >= 100 ? 'TERMINE' : ($pourcentage > 0 ? 'EN_COURS' : 'NON_DEMARRE'),
+                'libelle_statut' => $pourcentage >= 100 ? 'Intégration terminée' : ($pourcentage > 0 ? 'Intégration en cours' : 'À démarrer'),
+                'pourcentage' => $pourcentage,
+                'etapes_faites' => $faites,
+                'etapes_total' => $total,
+                'prochaine_etape' => $etapes->firstWhere('est_termine', false)?->libelle ?? null,
+            ];
+        }
+
+        // Fallback structuré si le module onboarding n'est pas encore relié en base
+        $etapes = [
+            ['label' => 'Création du compte SIRH', 'fait' => true],
+            ['label' => 'Affectation poste & service', 'fait' => !empty($personnel->id_poste)],
+            ['label' => 'Validation du dossier administratif', 'fait' => false],
+            ['label' => 'Remise des équipements & accès', 'fait' => false],
+        ];
+
+        $total = count($etapes);
+        $faites = collect($etapes)->where('fait', true)->count();
+        $pourcentage = (int) round(($faites / $total) * 100);
+
+        return [
+            'statut' => $pourcentage >= 100 ? 'TERMINE' : 'EN_COURS',
+            'libelle_statut' => $pourcentage >= 100 ? 'Intégration terminée' : 'Intégration en cours',
+            'pourcentage' => $pourcentage,
+            'etapes_faites' => $faites,
+            'etapes_total' => $total,
+            'prochaine_etape' => collect($etapes)->firstWhere('fait', false)['label'] ?? null,
+        ];
+    }
+}
