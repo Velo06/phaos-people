@@ -86,4 +86,24 @@ class Personnel extends Model
     {
         return $this->hasMany(ContactUrgence::class, 'id_personnel');
     }
+
+    // Le supérieur hiérarchique direct du collaborateur
+    public function superieur()
+    {
+        return $this->belongsTo(Personnel::class, 'id_chef_hierarchique');
+    }
+
+    // Les collaborateurs rattachés à ce supérieur hiérarchique
+    public function subordonnes()
+    {
+        return $this->hasMany(Personnel::class, 'id_chef_hierarchique');
+    }
+
+    public function soldesConges():HasMany {
+        return $this->hasMany(SoldeConge::class, 'id_personnel');
+    }
+
+    public function demandesAbsences():HasMany {
+        return $this->hasMany(DemandeAbsence::class, 'id_personnel');
+    }
 }

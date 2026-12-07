@@ -14,7 +14,8 @@ return new class extends Migration
             $table->foreignId('id_statut')->constrained('statut_absence');
             $table->timestamp('date_heure')->useCurrent();
             $table->foreignId('id_responsable')->nullable()->constrained('personnel');
-            $table->text('commentaire');
+            $table->foreignId('etape_circuit_courant')->nullable()->contrained('circuit_validation');
+            $table->text('commentaire')->nullable();
         });
     }
 

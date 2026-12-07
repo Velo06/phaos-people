@@ -10,11 +10,11 @@ class RoleSeeder extends Seeder
     public function run(): void
     {
         DB::table('role')->insert([
-            ['libelle' => 'Administrateur Système'],
-            ['libelle' => 'RH'],
-            ['libelle' => 'Direction'],
-            ['libelle' => 'Chef Hiérarchique'],
-            ['libelle' => 'Collaborateur'],
+            ['libelle' => 'Administrateur Système', 'code' => 'ADMIN_SYS'],
+            ['libelle' => 'RH', 'code' => 'RH'],
+            ['libelle' => 'Direction', 'code' => 'DG'],
+            ['libelle' => 'Chef Hiérarchique', 'code' => 'MANAGER'],
+            ['libelle' => 'Collaborateur', 'code' => 'COLLAB'],
         ]);
     }
 }

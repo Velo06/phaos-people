@@ -14,6 +14,7 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
         heure_debut: '',
         heure_fin: '',
         id_interim: '',
+        passation: '',
         motif: '',
         piece_jointe: null,
     });
@@ -71,10 +72,14 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
 
     // Validation globale du formulaire pour activer/désactiver le bouton
     const isFormValid = useMemo(() => {
-        if (!data.id_type_absence || !data.date_debut || !data.date_fin) return false;
-        if (data.date_fin < data.date_debut) return false;
+        if(!isBanqueHeure) {
+            if (!data.id_type_absence || !data.date_debut || !data.date_fin) return false;
+            if (data.date_fin < data.date_debut) return false;
+        } else {
+            if (!data.id_type_absence || !data.date_debut) return false;
+        }
 
-        if (isConge && (delaiDepasse || soldeInsuffisant)) return false;
+        if (isConge &&  soldeInsuffisant) return false;
 
         if (isPermission) {
             if (!data.id_type_permission || !data.motif?.trim() || !data.piece_jointe) return false;
@@ -88,7 +93,7 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
         }
 
         return true;
-    }, [data, isConge, isPermission, isRegularisation, isBanqueHeure, delaiDepasse, soldeInsuffisant]);
+    }, [data, isConge, isPermission, isRegularisation, isBanqueHeure, soldeInsuffisant]);
 
     const submit = (e) => {
         e.preventDefault();
@@ -126,22 +131,22 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                     </div>
                 )}
 
-                {/* Alerte blocante si délai dépassé */}
-                {delaiDepasse && (
-                    <div className="p-4 bg-red-50 border border-red-300 text-red-700 rounded-lg text-sm font-bold flex items-center justify-between">
-                        <span>Délai dépassé : la date choisie ne respecte pas le préavis requis pour une durée de {nbJours} jour(s).</span>
-                    </div>
-                )}
-
                 {/* Alerte si solde insuffisant */}
-                {soldeInsuffisant && !delaiDepasse && (
+                {soldeInsuffisant && (
                     <div className="p-4 bg-amber-50 border border-amber-300 text-amber-800 rounded-lg text-sm font-semibold">
                         Solde insuffisant : vous demandez {nbJours} jour(s) alors que votre solde est de {soldeRestant} jour(s).
                     </div>
                 )}
 
+                {/* Avertissement non bloquant si délai dépassé */}
+                {isConge && delaiDepasse && (
+                    <div className="p-4 bg-amber-50 border border-amber-300 text-amber-900 rounded-lg text-xs font-medium">
+                        <strong>Attention — Délai de prévenance dépassé :</strong> vous pouvez tout de même soumettre votre demande, mais elle sera marquée comme <strong>« En retard »</strong> auprès de votre supérieur hiérarchique.
+                    </div>
+                )}
+
                 {/* Rappel des délais de prévenance */}
-                {isConge && (
+                {/* {isConge && (
                     <div className="p-4 bg-sky-50 border border-sky-200 rounded-lg text-xs text-sky-900 space-y-1">
                         <div className="font-bold uppercase tracking-wider text-sky-700">Règles de délai de prévenance (Congés) :</div>
                         <ul className="list-disc pl-4 space-y-0.5">
@@ -150,7 +155,7 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                             ))}
                         </ul>
                     </div>
-                )}
+                )} */}
 
                 <form onSubmit={submit} className="phaos-card space-y-5">
                     {/* Type d'absence */}
@@ -214,22 +219,24 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                             {errors.date_debut && <span className="text-xs text-red-500 mt-1 block font-semibold">{errors.date_debut}</span>}
                         </div>
 
-                        <div>
-                            <label className="phaos-label">Date de fin *</label>
-                            <input
-                                type="date"
-                                className="phaos-input"
-                                value={data.date_fin}
-                                onChange={e => setData('date_fin', e.target.value)}
-                                required
-                            />
-                            {nbJours > 0 && (
-                                <span className="text-xs text-slate-500 mt-1 block">
-                                    Durée calculée : <strong>{nbJours} jour(s)</strong>
-                                </span>
-                            )}
-                            {errors.date_fin && <span className="text-xs text-red-500 mt-1 block">{errors.date_fin}</span>}
-                        </div>
+                        {!isBanqueHeure && (
+                            <div>
+                                <label className="phaos-label">Date de fin *</label>
+                                <input
+                                    type="date"
+                                    className="phaos-input"
+                                    value={data.date_fin}
+                                    onChange={e => setData('date_fin', e.target.value)}
+                                    required
+                                />
+                                {nbJours > 0 && (
+                                    <span className="text-xs text-slate-500 mt-1 block">
+                                        Durée calculée : <strong>{nbJours} jour(s)</strong>
+                                    </span>
+                                )}
+                                {errors.date_fin && <span className="text-xs text-red-500 mt-1 block">{errors.date_fin}</span>}
+                            </div>
+                        )}
                     </div>
 
                     {/* Heures début et fin si Banque d'heure */}
@@ -261,23 +268,40 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                         </div>
                     )}
 
-                    {/* Intérim */}
-                    <div>
-                        <label className="phaos-label">
-                            Collègue assurant l'intérim {isRegularisation ? '*' : '(Optionnel)'}
-                        </label>
-                        <select
-                            className="phaos-input"
-                            value={data.id_interim}
-                            onChange={e => setData('id_interim', e.target.value)}
-                            required={isRegularisation}
-                        >
-                            <option value="">-- Aucun intérimaire désigné --</option>
-                            {collegues.map(c => (
-                                <option key={c.id} value={c.id}>{c.prenom} {c.nom}</option>
-                            ))}
-                        </select>
-                        {errors.id_interim && <span className="text-xs text-red-500">{errors.id_interim}</span>}
+                    {/* Intérim & Passation */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label className="phaos-label">
+                                Collègue assurant l'intérim {isRegularisation ? '*' : '(Optionnel)'}
+                            </label>
+                            <select
+                                className="phaos-input"
+                                value={data.id_interim}
+                                onChange={e => setData('id_interim', e.target.value)}
+                                required={isRegularisation}
+                            >
+                                <option value="">-- Aucun intérimaire désigné --</option>
+                                {collegues.map(c => (
+                                    <option key={c.id} value={c.id}>{c.prenom} {c.nom}</option>
+                                ))}
+                            </select>
+                            {errors.id_interim && <span className="text-xs text-red-500">{errors.id_interim}</span>}
+                        </div>
+
+                        <div>
+                            <label className="phaos-label">
+                                Passation
+                            </label>
+                            <input
+                                type="text"
+                                maxLength={255}
+                                className="phaos-input"
+                                value={data.passation}
+                                onChange={e => setData('passation', e.target.value)}
+                                placeholder="Ex. Suivi dossier audit X, relance client Y..."
+                            />
+                            {errors.passation && <span className="text-xs text-red-500">{errors.passation}</span>}
+                        </div>
                     </div>
 
                     {/* Motif */}

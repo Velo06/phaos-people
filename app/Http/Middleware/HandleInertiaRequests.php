@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\CircuitValidation;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -27,6 +28,8 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user ? [
                     'id' => $user->id,
                     'login' => $user->login,
+                    'id_role' => $user->id_role,
+                    'id_personnel' => $user->id_personnel,
                     'role' => $user->role ? $user->role->libelle : 'Collaborateur',
                     'personnel' => $user->personnel ? [
                         'nom' => $user->personnel->nom,
@@ -35,7 +38,12 @@ class HandleInertiaRequests extends Middleware
                     ] : null,
                 ] : null,
             ],
-            // Ajout des messages flash ici :
+            'peutValiderAbsences' => fn () => $user && $user->id_role
+                ? CircuitValidation::where('circuit', 'ABSENCE')
+                    ->where('est_actif', true)
+                    ->where('id_role_responsable', $user->id_role)
+                    ->exists()
+                : false,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

@@ -6,11 +6,15 @@ use App\Http\Controllers\CollaborateurController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DirectionController;
 use App\Http\Controllers\AbsenceController;
+use App\Http\Controllers\ValidationAbsenceController;
 use App\Http\Controllers\DossierCollaborateurController;
 use App\Http\Controllers\ModeleDocumentController;
 use App\Http\Controllers\CompteCollaborateurController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\RhOnboardingController;
+use App\Http\Controllers\ParametrageDocumentController;
+use App\Http\Controllers\EquipeController;
+use App\Http\Controllers\Admin\CircuitValidationController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -75,7 +79,6 @@ Route::middleware(['auth'])->group(function () {
         ->name('rh.modeles-documents.telecharger');
 });
 
-use App\Http\Controllers\ParametrageDocumentController;
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/rh/parametrage-documents', [ParametrageDocumentController::class, 'index'])
@@ -140,6 +143,40 @@ Route::middleware(['auth'])->group(function () {
         ->name('rh.onboarding.questions.update');
     Route::delete('/rh/onboarding/questions/{idQuestion}', [RhOnboardingController::class, 'destroyQuestion'])
         ->name('rh.onboarding.questions.destroy');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/absences/validations', [ValidationAbsenceController::class, 'index'])
+        ->name('absences.validations.index');
+    Route::post('/absences/validations/{id}/traiter', [ValidationAbsenceController::class, 'traiter'])
+        ->name('absences.validations.traiter');
+});
+
+Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/circuit-validation', [CircuitValidationController::class, 'index'])
+        ->name('circuit-validation.index');
+    Route::post('/circuit-validation', [CircuitValidationController::class, 'store'])
+        ->name('circuit-validation.store');
+    Route::put('/circuit-validation/{id}', [CircuitValidationController::class, 'update'])
+        ->name('circuit-validation.update');
+    Route::delete('/circuit-validation/{id}', [CircuitValidationController::class, 'destroy'])
+        ->name('circuit-validation.destroy');
+});
+
+Route::middleware(['auth'])->prefix('absences')->name('absences.')->group(function () {
+    Route::get('/en-cours', [AbsenceController::class, 'demandesEnCours'])
+        ->name('en-cours');
+    Route::get('/historique', [AbsenceController::class, 'historiqueDemandes'])
+        ->name('historique');
+    Route::get('/mes-interims', [AbsenceController::class, 'mesInterims'])
+        ->name('mes-interims');
+    Route::get('/calendrier', [AbsenceController::class, 'calendrierAbsences'])
+        ->name('calendrier');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/equipe/mes-collaborateurs', [EquipeController::class, 'mesCollaborateurs'])
+        ->name('equipe.mes-collaborateurs');
 });
 
 require __DIR__.'/auth.php';

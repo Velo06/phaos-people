@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DemandeAbsence extends Model
 {
@@ -17,12 +19,14 @@ class DemandeAbsence extends Model
         'date_fin',
         'heure_debut',
         'heure_fin',
-        'nombre_jours',
         'id_interim',
         'date_heure_demande',
         'id_statut',
         'motif',
         'piece_jointe',
+        'passation',
+        'hors_delai',
+        'etape_circuit_courant'
     ];
 
     public function personnel()
@@ -48,5 +52,15 @@ class DemandeAbsence extends Model
     public function statut()
     {
         return $this->belongsTo(StatutAbsence::class, 'id_statut');
+    }
+
+    public function etapeCourante(): BelongsTo
+    {
+        return $this->belongsTo(CircuitValidation::class, 'etape_circuit_courant');
+    }
+
+    public function historiques(): HasMany
+    {
+        return $this->hasMany(HistoriqueStatutDemande::class, 'id_demande');
     }
 }
