@@ -51,6 +51,8 @@ export default function Rh({
 
     const {
         en_attente_count: comptesEnAttenteCount = 0,
+        valides_count: comptesValidesCount = 0,
+        total_count: comptesTotalCount = 0,
         derniers_comptes = [],
     } = comptesSummary;
 
@@ -262,7 +264,7 @@ export default function Rh({
 
                     {/* 5. Validation Compte Collaborateur */}
                     <Link
-                        href="/utilisateurs"
+                        href="/rh/comptes-collaborateurs"
                         className="phaos-card group hover:border-[#004B87] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
                     >
                         <div className="flex items-start justify-between gap-2">
@@ -275,7 +277,7 @@ export default function Rh({
                                         Validation Comptes Collaborateurs
                                     </h2>
                                     <p className="text-[11px] text-slate-500">
-                                        Activation & contrôle des accès SIRH
+                                        {comptesValidesCount}/{comptesTotalCount} compte(s) validé(s)
                                     </p>
                                 </div>
                             </div>
@@ -285,23 +287,38 @@ export default function Rh({
                             />
                         </div>
 
-                        <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
-                            <span className="text-3xl font-extrabold text-phaos-navy">
-                                {comptesEnAttenteCount}
-                            </span>
-                            <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                                    comptesEnAttenteCount > 0
-                                        ? 'bg-purple-100 text-purple-800'
-                                        : 'bg-emerald-100 text-emerald-700'
-                                }`}
-                            >
-                                {comptesEnAttenteCount > 0 ? 'À valider' : 'Tous validés'}
-                            </span>
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-center">
+                            <div className="p-2 rounded-lg bg-purple-50/70">
+                                <div className="text-lg font-extrabold text-purple-800">
+                                    {comptesEnAttenteCount}
+                                </div>
+                                <div className="text-[10px] font-semibold text-purple-900">
+                                    En attente
+                                </div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-emerald-50/70">
+                                <div className="text-lg font-extrabold text-emerald-700">
+                                    {comptesValidesCount}
+                                </div>
+                                <div className="text-[10px] font-semibold text-emerald-800">
+                                    Validés
+                                </div>
+                            </div>
                         </div>
 
-                        <div className="text-[11px] font-semibold text-[#004B87]">
-                            Gérer les comptes collaborateurs →
+                        <div className="flex items-center justify-between text-[11px]">
+                            <span
+                                className={`font-semibold ${
+                                    comptesEnAttenteCount > 0 ? 'text-purple-700' : 'text-emerald-700'
+                                }`}
+                            >
+                                {comptesEnAttenteCount > 0
+                                    ? `${comptesEnAttenteCount} compte(s) à valider`
+                                    : 'Tous les comptes sont validés'}
+                            </span>
+                            <span className="font-semibold text-[#004B87]">
+                                Gérer →
+                            </span>
                         </div>
                     </Link>
                 </div>

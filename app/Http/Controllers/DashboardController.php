@@ -520,31 +520,45 @@ class DashboardController extends Controller
         $tableUtilisateurs = (new \App\Models\Utilisateur())->getTable();
         $colonnes = Schema::getColumnListing($tableUtilisateurs);
 
-        $query = \App\Models\Utilisateur::with('personnel');
-
         if (in_array('est_valide', $colonnes, true)) {
-            $query->where('est_valide', false);
+            $enAttente = \App\Models\Utilisateur::with('personnel')
+                ->where('est_valide', false)
+                ->orderByDesc('id')
+                ->get();
+            $validesCount = \App\Models\Utilisateur::where('est_valide', true)->count();
         } elseif (in_array('est_actif', $colonnes, true)) {
-            $query->where('est_actif', false);
+            $enAttente = \App\Models\Utilisateur::with('personnel')
+                ->where('est_actif', false)
+                ->orderByDesc('id')
+                ->get();
+            $validesCount = \App\Models\Utilisateur::where('est_actif', true)->count();
         } elseif (in_array('statut', $colonnes, true)) {
-            $query->whereIn('statut', ['EN_ATTENTE', 'INACTIF', 'A_VALIDER']);
+            $enAttente = \App\Models\Utilisateur::with('personnel')
+                ->whereIn('statut', ['EN_ATTENTE', 'INACTIF', 'A_VALIDER'])
+                ->orderByDesc('id')
+                ->get();
+            $validesCount = \App\Models\Utilisateur::whereIn('statut', ['VALIDE', 'ACTIF'])->count();
         } else {
-            // Fallback : collaborateurs enregistrés sans compte utilisateur associé
+            // Fallback : collaborateurs sans compte utilisateur vs avec compte utilisateur
             $sansCompte = Personnel::doesntHave('utilisateur')->orderBy('nom')->get();
+            $validesCount = Personnel::has('utilisateur')->count();
+
             return [
                 'en_attente_count' => $sansCompte->count(),
+                'valides_count' => $validesCount,
+                'total_count' => $sansCompte->count() + $validesCount,
                 'derniers_comptes' => $sansCompte->take(4)->map(fn ($p) => [
                     'id' => $p->id,
                     'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
-                    'identifiant' => $p->email_pro ?? $p->matricule ?? 'Sans compte',
+                    'identifiant' => $p->email_pro ?? $p->matricule ?? 'Compte non créé',
                 ])->all(),
             ];
         }
 
-        $enAttente = $query->orderByDesc('id')->get();
-
         return [
             'en_attente_count' => $enAttente->count(),
+            'valides_count' => $validesCount,
+            'total_count' => $enAttente->count() + $validesCount,
             'derniers_comptes' => $enAttente->take(4)->map(fn ($u) => [
                 'id' => $u->id,
                 'nom_complet' => $u->personnel
