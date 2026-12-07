@@ -24,12 +24,15 @@ class HandleInertiaRequests extends Middleware
             $user->loadMissing(['role', 'personnel']);
         }
 
+        $roleCode = strtoupper(trim((string) ($user?->role?->code ?? '')));
+
         return array_merge(parent::share($request), [
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,
                     'login' => $user->login,
                     'id_role' => $user->id_role,
+                    'role_code' => $roleCode,
                     'id_personnel' => $user->id_personnel,
                     'role' => $user->role ? $user->role->libelle : 'Collaborateur',
                     'personnel' => $user->personnel ? [
@@ -45,6 +48,7 @@ class HandleInertiaRequests extends Middleware
                     ->where('id_role_responsable', $user->id_role)
                     ->exists()
                 : false,
+            'est_rh' => in_array($roleCode, ['RH', 'RESSOURCES_HUMAINES'], true),
             'est_chef_hierarchique' => fn () => ($user && $user->id_personnel)
                 ? Personnel::where('id_chef_hierarchique', (int) $user->id_personnel)->exists()
                 : false,

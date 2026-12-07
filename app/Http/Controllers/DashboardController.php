@@ -19,11 +19,21 @@ class DashboardController extends Controller
     public function index()
     {
         $user = auth()->user();
+        $user?->loadMissing('role');
 
+        $roleCode = strtoupper(trim((string) ($user?->role?->code ?? '')));
+
+        // 1. Priorité au dashboard RH si l'utilisateur porte le rôle RH
+        if (in_array($roleCode, ['RH', 'RESSOURCES_HUMAINES'], true)) {
+            return $this->rh();
+        }
+
+        // 2. Dashboard Chef hiérarchique s'il encadre au moins un collaborateur
         if ($user && $user->id_personnel && Personnel::where('id_chef_hierarchique', (int) $user->id_personnel)->exists()) {
             return $this->chefHierarchique();
         }
 
+        // 3. Dashboard Collaborateur par défaut
         return $this->collaborateur();
     }
 
@@ -405,6 +415,143 @@ class DashboardController extends Controller
             'jours_absence_total' => $joursAbsenceTotal,
             'jours_ouvrables_equipe' => $joursOuvrablesEquipe,
             'collaborateurs_concernes' => count($idsConcernes),
+        ];
+    }
+
+    public function rh()
+    {
+        $utilisateur = auth()->user();
+        $idPersonnelRh = (int) $utilisateur->id_personnel;
+        $rh = Personnel::with(['posteActuel', 'departement'])->findOrFail($idPersonnelRh);
+
+        $tousCollaborateurs = Personnel::with(['posteActuel', 'departement', 'utilisateur'])
+            ->orderBy('nom')
+            ->orderBy('prenom')
+            ->get();
+
+        $tousIds = $tousCollaborateurs->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        // 1. DEMANDES D'ABSENCE À VALIDER À L'ÉTAPE RH
+        $etapesRhIds = CircuitValidation::with('roleResponsable')
+            ->where('circuit', 'ABSENCE')
+            ->where('est_actif', true)
+            ->get()
+            ->filter(function ($e) use ($utilisateur) {
+                $codeRole = strtoupper(trim((string) ($e->roleResponsable?->code ?? '')));
+                return in_array($codeRole, ['RH', 'RESSOURCES_HUMAINES'], true)
+                    || (int) $e->id_role_responsable === (int) $utilisateur->id_role;
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $demandesAValider = !empty($etapesRhIds)
+            ? DemandeAbsence::with(['personnel', 'typeAbsence', 'statut', 'etapeCourante'])
+                ->whereIn('etape_circuit_courant', $etapesRhIds)
+                ->where('id_personnel', '!=', $idPersonnelRh)
+                ->whereHas('statut', fn ($q) => $q->whereNotIn('code', self::STATUTS_CLOTURES))
+                ->orderByDesc('date_heure_demande')
+                ->get()
+            : collect();
+
+        // 2. SUIVI ONBOARDING GLOBAL
+        $progressionsOnboarding = $tousCollaborateurs->map(fn ($p) => $this->calculerEtatOnboarding($p));
+        $nbTotal = $tousCollaborateurs->count();
+        $onboardingTermines = $progressionsOnboarding->where('statut', 'TERMINE')->count();
+        $onboardingEnCours = $progressionsOnboarding->where('statut', '!=', 'TERMINE')->count();
+        $tauxMoyenOnboarding = $nbTotal > 0 ? (int) round($progressionsOnboarding->avg('pourcentage')) : 100;
+
+        // 3. TAUX D'ABSENTÉISME GLOBAL (Mois courant)
+        $debutMois = Carbon::today()->startOfMonth();
+        $finMois = Carbon::today()->endOfMonth();
+        $statsAbsenteisme = $this->calculerStatsAbsenteismeEquipe($tousIds, $debutMois, $finMois);
+
+        // 4. COMPLÉTUDE DES DOSSIERS RH
+        $completudes = $tousCollaborateurs->map(fn ($p) => $this->calculerCompletudeDossier($p));
+        $dossiersComplets = $completudes->where('est_complet', true)->count();
+        $dossiersIncomplets = $completudes->where('est_complet', false)->count();
+        $tauxMoyenDossiers = $nbTotal > 0 ? (int) round($completudes->avg('pourcentage')) : 100;
+
+        // 5. VALIDATION DES COMPTES COLLABORATEURS (comptes inactifs / en attente)
+        $comptesEnAttente = $this->compterComptesEnAttente();
+
+        return Inertia::render('Dashboard/Rh', [
+            'rh' => [
+                'nom_complet' => trim(($rh->prenom ?? '') . ' ' . ($rh->nom ?? '')),
+                'poste' => $rh->poste?->libelle ?? $rh->poste?->nom ?? 'Responsable Ressources Humaines',
+                'effectif_total' => $nbTotal,
+            ],
+            'validationsSummary' => [
+                'a_valider_count' => $demandesAValider->count(),
+                'dernieres_demandes' => $demandesAValider->take(4)->map(fn ($d) => [
+                    'id' => $d->id,
+                    'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
+                    'type_absence' => $d->typeAbsence?->libelle,
+                    'date_debut' => $d->date_debut,
+                    'date_fin' => $d->date_fin ?? $d->date_debut,
+                    'hors_delai' => (bool) $d->hors_delai,
+                ])->all(),
+            ],
+            'onboardingSummary' => [
+                'taux_moyen' => $tauxMoyenOnboarding,
+                'termines_count' => $onboardingTermines,
+                'en_cours_count' => $onboardingEnCours,
+                'total_effectif' => $nbTotal,
+            ],
+            'absenteismeSummary' => [
+                'mois_libelle' => $debutMois->translatedFormat('F Y'),
+                'taux_absenteisme' => $statsAbsenteisme['taux_global'],
+                'jours_absence_total' => $statsAbsenteisme['jours_absence_total'],
+                'jours_ouvrables_total' => $statsAbsenteisme['jours_ouvrables_equipe'],
+                'collaborateurs_absents_count' => $statsAbsenteisme['collaborateurs_concernes'],
+            ],
+            'dossiersSummary' => [
+                'taux_moyen' => $tauxMoyenDossiers,
+                'complets_count' => $dossiersComplets,
+                'incomplets_count' => $dossiersIncomplets,
+                'total_effectif' => $nbTotal,
+            ],
+            'comptesSummary' => $comptesEnAttente,
+        ]);
+    }
+
+    private function compterComptesEnAttente(): array
+    {
+        $tableUtilisateurs = (new \App\Models\Utilisateur())->getTable();
+        $colonnes = Schema::getColumnListing($tableUtilisateurs);
+
+        $query = \App\Models\Utilisateur::with('personnel');
+
+        if (in_array('est_valide', $colonnes, true)) {
+            $query->where('est_valide', false);
+        } elseif (in_array('est_actif', $colonnes, true)) {
+            $query->where('est_actif', false);
+        } elseif (in_array('statut', $colonnes, true)) {
+            $query->whereIn('statut', ['EN_ATTENTE', 'INACTIF', 'A_VALIDER']);
+        } else {
+            // Fallback : collaborateurs enregistrés sans compte utilisateur associé
+            $sansCompte = Personnel::doesntHave('utilisateur')->orderBy('nom')->get();
+            return [
+                'en_attente_count' => $sansCompte->count(),
+                'derniers_comptes' => $sansCompte->take(4)->map(fn ($p) => [
+                    'id' => $p->id,
+                    'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
+                    'identifiant' => $p->email_pro ?? $p->matricule ?? 'Sans compte',
+                ])->all(),
+            ];
+        }
+
+        $enAttente = $query->orderByDesc('id')->get();
+
+        return [
+            'en_attente_count' => $enAttente->count(),
+            'derniers_comptes' => $enAttente->take(4)->map(fn ($u) => [
+                'id' => $u->id,
+                'nom_complet' => $u->personnel
+                    ? trim(($u->personnel->prenom ?? '') . ' ' . ($u->personnel->nom ?? ''))
+                    : $u->login,
+                'identifiant' => $u->login,
+            ])->all(),
         ];
     }
 }

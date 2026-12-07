@@ -17,9 +17,11 @@ const Sidebar = React.memo(({ authUser }) => {
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
         }
     `;
-    const { est_chef_hierarchique } = usePage().props;
+    const { est_rh, est_chef_hierarchique } = usePage().props;
 
-    const dashboardHref = est_chef_hierarchique
+    const dashboardHref = est_rh
+        ? '/dashboard/rh'
+        : est_chef_hierarchique
         ? '/dashboard/chef-hierarchique'
         : '/dashboard';
     return (
