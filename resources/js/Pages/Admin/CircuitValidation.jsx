@@ -12,8 +12,8 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
 export default function CircuitValidation({
-    circuitActif = 'ABSENCE',
-    circuitsDisponibles = ['ABSENCE', 'MISSION'],
+    circuitActif = '',
+    circuitsDisponibles = [],
     etapes = [],
     roles = [],
     circuitVerrouille = false,
@@ -41,11 +41,20 @@ export default function CircuitValidation({
         setData('circuit', circuitActif);
     }, [circuitActif]);
 
+    useEffect(() => {
+        if (!data.id_role_responsable && roles.length > 0) {
+            setData('id_role_responsable', roles[0].id);
+        }
+    }, [roles]);
+
     const changerCircuit = (nouveauCircuit) => {
+        const code = String(nouveauCircuit || '').trim().toUpperCase();
+        if (!code) return;
+
         setEditionId(null);
         router.get(
             route('admin.circuit-validation.index'),
-            { circuit: nouveauCircuit },
+            { circuit: code },
             { preserveScroll: true }
         );
     };
@@ -117,11 +126,11 @@ export default function CircuitValidation({
                             Paramétrage des Circuits de Validation
                         </h1>
                         <p className="text-xs text-slate-500">
-                            Définissez l'ordre, le rôle responsable et l'activation des étapes par module.
+                            Définissez l'ordre, le rôle responsable et l'activation des étapes par circuit.
                         </p>
                     </div>
 
-                    {/* Sélecteur de circuit */}
+                    {/* Sélecteur dynamique des circuits existants */}
                     <div className="flex flex-wrap items-center gap-2">
                         {circuitsDisponibles.map((c) => (
                             <button
@@ -143,7 +152,7 @@ export default function CircuitValidation({
                 {/* Aperçu séquentiel des étapes actives */}
                 <div className="phaos-card py-3 px-4 flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-bold text-phaos-navy uppercase mr-1">
-                        Parcours actif ({circuitActif}) :
+                        Parcours actif {circuitActif ? `(${circuitActif})` : ''} :
                     </span>
                     {etapesActives.length === 0 ? (
                         <span className="text-amber-700 font-medium">
@@ -194,22 +203,35 @@ export default function CircuitValidation({
                 {/* Formulaire d'ajout d'une étape */}
                 <form onSubmit={ajouterEtape} className="phaos-card space-y-4">
                     <h2 className="text-sm font-bold text-phaos-navy">
-                        Ajouter une étape au circuit {circuitActif}
+                        Ajouter une étape {circuitActif ? `au circuit ${circuitActif}` : ''}
                     </h2>
 
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                         <div className="md:col-span-2">
                             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                                Circuit
+                                Code circuit *
                             </label>
-                            <input
-                                type="text"
-                                disabled={circuitVerrouille}
-                                className="phaos-input text-xs uppercase disabled:opacity-50"
-                                value={data.circuit}
-                                onChange={(e) => setData('circuit', e.target.value.toUpperCase())}
-                                required
-                            />
+                            <div className="flex gap-1">
+                                <input
+                                    type="text"
+                                    placeholder="Ex. ABSENCE"
+                                    disabled={circuitVerrouille}
+                                    className="phaos-input text-xs uppercase disabled:opacity-50"
+                                    value={data.circuit}
+                                    onChange={(e) => setData('circuit', e.target.value.toUpperCase())}
+                                    required
+                                />
+                                {data.circuit && data.circuit !== circuitActif && (
+                                    <button
+                                        type="button"
+                                        onClick={() => changerCircuit(data.circuit)}
+                                        className="px-2 py-1 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 shrink-0"
+                                        title="Charger ou créer ce circuit"
+                                    >
+                                        OK
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
                         <div className="md:col-span-1">
@@ -302,7 +324,7 @@ export default function CircuitValidation({
                                 {etapes.length === 0 ? (
                                     <tr>
                                         <td colSpan={5} className="py-10 text-center text-slate-500">
-                                            Aucune étape enregistrée pour le circuit {circuitActif}.
+                                            Aucune étape enregistrée pour ce circuit.
                                         </td>
                                     </tr>
                                 ) : (
@@ -311,7 +333,6 @@ export default function CircuitValidation({
 
                                         return (
                                             <tr key={etape.id} className="hover:bg-slate-50/70">
-                                                {/* Ordre */}
                                                 <td className="py-3 px-4 font-bold text-phaos-navy">
                                                     {enEdition ? (
                                                         <input
@@ -328,7 +349,6 @@ export default function CircuitValidation({
                                                     )}
                                                 </td>
 
-                                                {/* Libellé */}
                                                 <td className="py-3 px-4">
                                                     {enEdition ? (
                                                         <input
@@ -346,7 +366,6 @@ export default function CircuitValidation({
                                                     )}
                                                 </td>
 
-                                                {/* Rôle responsable */}
                                                 <td className="py-3 px-4">
                                                     {enEdition ? (
                                                         <select
@@ -373,7 +392,6 @@ export default function CircuitValidation({
                                                     )}
                                                 </td>
 
-                                                {/* Actif / Inactif */}
                                                 <td className="py-3 px-4">
                                                     {enEdition ? (
                                                         <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
@@ -400,7 +418,6 @@ export default function CircuitValidation({
                                                     )}
                                                 </td>
 
-                                                {/* Actions */}
                                                 <td className="py-3 px-4 text-right whitespace-nowrap">
                                                     {enEdition ? (
                                                         <div className="inline-flex items-center gap-1.5">

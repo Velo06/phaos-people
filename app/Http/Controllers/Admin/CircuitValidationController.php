@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CircuitValidation;
 use App\Models\DemandeAbsence;
+use App\Models\StatutAbsence;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+use App\Http\Controllers\Admin\Carbon;
 
 class CircuitValidationController extends Controller
 {
@@ -19,22 +21,27 @@ class CircuitValidationController extends Controller
             ->distinct()
             ->orderBy('circuit')
             ->pluck('circuit')
-            ->toArray();
+            ->map(fn ($c) => strtoupper(trim((string) $c)))
+            ->filter()
+            ->values()
+            ->all();
 
-        if (!in_array('ABSENCE', $circuitsDisponibles, true)) {
-            array_unshift($circuitsDisponibles, 'ABSENCE');
+        $circuitDemande = strtoupper(trim((string) $request->input('circuit', '')));
+        $circuitActif = $circuitDemande !== ''
+            ? $circuitDemande
+            : ($circuitsDisponibles[0] ?? '');
+
+        if ($circuitActif !== '' && !in_array($circuitActif, $circuitsDisponibles, true)) {
+            $circuitsDisponibles[] = $circuitActif;
         }
-        if (!in_array('MISSION', $circuitsDisponibles, true)) {
-            $circuitsDisponibles[] = 'MISSION';
-        }
 
-        $circuitActif = strtoupper(trim((string) $request->input('circuit', $circuitsDisponibles[0] ?? 'ABSENCE')));
-
-        $etapes = CircuitValidation::with('roleResponsable')
-            ->where('circuit', $circuitActif)
-            ->orderBy('ordre')
-            ->orderBy('id')
-            ->get();
+        $etapes = $circuitActif !== ''
+            ? CircuitValidation::with('roleResponsable')
+                ->where('circuit', $circuitActif)
+                ->orderBy('ordre')
+                ->orderBy('id')
+                ->get()
+            : collect();
 
         $roles = Role::orderBy('libelle')->get(['id', 'code', 'libelle']);
 
@@ -113,7 +120,7 @@ class CircuitValidationController extends Controller
 
         $validated = $request->validate([
             'libelle' => 'required|string|max:120',
-            'id_role_responsable' => 'required|exists:roles,id',
+            'id_role_responsable' => 'required|exists:role,id',
             'est_actif' => 'required|boolean',
             'ordre' => 'required|integer|min:1',
         ]);

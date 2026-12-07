@@ -6,6 +6,7 @@ use App\Models\CircuitValidation;
 use App\Models\DemandeAbsence;
 use App\Models\SoldeConge;
 use App\Models\StatutAbsence;
+use App\Models\Personnel;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,19 +27,38 @@ class ValidationAbsenceController extends Controller
         return $roleId !== null ? (int) $roleId : null;
     }
 
-    private function etapesUtilisateur($utilisateur)
+    private function estSuperieurHierarchique($utilisateur): bool
     {
-        $roleId = $this->roleIdUtilisateur($utilisateur);
-
-        if (!$roleId) {
-            return collect();
+        if (empty($utilisateur?->id_personnel)) {
+            return false;
         }
 
-        return CircuitValidation::where('circuit', 'ABSENCE')
+        return Personnel::where('id_chef_hierarchique', (int) $utilisateur->id_personnel)->exists();
+    }
+
+    private function etapesUtilisateur($utilisateur)
+    {
+        $roleId = $utilisateur->id_role ?? $utilisateur->role?->id;
+        $estChef = $this->estSuperieurHierarchique($utilisateur);
+
+        return CircuitValidation::with('roleResponsable')
+            ->where('circuit', 'ABSENCE')
             ->where('est_actif', true)
-            ->where('id_role_responsable', $roleId)
-            ->orderBy('ordre')
-            ->get();
+            ->get()
+            ->filter(function ($etape) use ($roleId, $estChef) {
+                // 1. Correspondance directe par rôle
+                if ($roleId !== null && (int) $etape->id_role_responsable === (int) $roleId) {
+                    return true;
+                }
+
+                // 2. Étape Chef hiérarchique : accessible à tout utilisateur ayant au moins un subordonné direct
+                if (CircuitValidation::estEtapeChefHierarchique($etape) && $estChef) {
+                    return true;
+                }
+
+                return false;
+            })
+            ->values();
     }
 
     private function calculerNombreJours(DemandeAbsence $demande): float
@@ -310,21 +330,22 @@ class ValidationAbsenceController extends Controller
             return false;
         }
 
-        // Interdiction d'auto-validation manuelle
+        // Interdiction de valider sa propre demande
         if ((int) $demande->id_personnel === (int) $utilisateur->id_personnel) {
             return false;
         }
 
         $etape->loadMissing('roleResponsable');
 
-        // Si l'étape est celle du Chef hiérarchique, vérifier le lien hiérarchique direct N+1
+        // Cas 1 : Étape Chef hiérarchique -> seul le chef hiérarchique direct du demandeur peut agir
         if (CircuitValidation::estEtapeChefHierarchique($etape)) {
-            $idSuperieur = $demande->personnel?->id_superieur;
-            return !empty($idSuperieur)
-                && (int) $idSuperieur === (int) $utilisateur->id_personnel
-                && (int) $demande->id_personnel !== (int) $utilisateur->id_personnel;
+            $idChefDemandeur = $demande->personnel?->id_chef_hierarchique;
+            return !empty($idChefDemandeur)
+                && (int) $idChefDemandeur === (int) $utilisateur->id_personnel;
         }
 
-        return true;
+        // Cas 2 : Autre étape -> vérifier que l'utilisateur porte le rôle responsable de l'étape
+        $roleIdUser = $utilisateur->id_role ?? $utilisateur->role?->id;
+        return $roleIdUser !== null && (int) $etape->id_role_responsable === (int) $roleIdUser;
     }
 }
