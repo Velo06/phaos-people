@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, usePage, Link } from '@inertiajs/react';
 import {
     Calendar as CalendarIcon,
     ChevronLeft,
     ChevronRight,
     UserCheck,
+    ArrowLeft
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
@@ -119,7 +120,13 @@ export default function CalendrierAbsences({
     return (
         <AuthenticatedLayout user={auth?.user}>
             <Head title="Calendrier des Absences Validées - PHAOS PEOPLE" />
-
+            <Link
+                href={route('absences.en-cours')}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+            >
+                <ArrowLeft size={13} />
+                <span>Retour</span>
+            </Link>
             <div className="max-w-7xl mx-auto space-y-6 pb-12">
                 {/* En-tête */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-4">

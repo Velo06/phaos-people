@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm, usePage, Link } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
@@ -108,7 +109,13 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
     return (
         <AuthenticatedLayout>
             <Head title="Demande d'Absence / Congé - PHAOS PEOPLE" />
-
+            <Link
+                href={route('absences.en-cours')}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+            >
+                <ArrowLeft size={13} />
+                <span>Retour</span>
+            </Link>
             <div className="max-w-3xl mx-auto space-y-6 pb-12">
                 {/* En-tête + Solde de congés */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-4">

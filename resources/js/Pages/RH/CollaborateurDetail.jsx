@@ -47,7 +47,7 @@ export default function CollaborateurDetail({
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4 gap-4">
                     <div>
                         <Link
-                            href="/rh/collaborateurs"
+                            href="/collaborateurs"
                             className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
                         >
                             <ArrowLeft size={13} />

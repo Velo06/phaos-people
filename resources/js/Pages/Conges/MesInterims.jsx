@@ -1,6 +1,6 @@
 import React from 'react';
-import { Head } from '@inertiajs/react';
-import { Calendar, CheckCircle2, UserCheck } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import { Calendar, CheckCircle2, UserCheck, ArrowLeft } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
@@ -8,7 +8,13 @@ export default function MesInterims({ demandes = [] }) {
     return (
         <AuthenticatedLayout>
             <Head title="Mes Intérims Validés - PHAOS PEOPLE" />
-
+            <Link
+                href={route('absences.en-cours')}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+            >
+                <ArrowLeft size={13} />
+                <span>Retour</span>
+            </Link>
             <div className="max-w-7xl mx-auto space-y-6 pb-12">
                 {/* En-tête */}
                 <div className="border-b border-slate-200 pb-4">

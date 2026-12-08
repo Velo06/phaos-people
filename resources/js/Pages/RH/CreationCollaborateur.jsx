@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm, usePage, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 import axios from 'axios';
 import {
     Eye,
     EyeOff,
+    ArrowLeft
 } from 'lucide-react';
 
 export default function CreationCollaborateur({
@@ -152,7 +153,13 @@ export default function CreationCollaborateur({
     return (
         <AuthenticatedLayout>
             <Head title="Nouveau Collaborateur - PHAOS PEOPLE" />
-
+            <Link
+                href="/rh/comptes-collaborateurs"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+            >
+                <ArrowLeft size={13} />
+                <span>Retour</span>
+            </Link>
             <div className="max-w-5xl mx-auto space-y-6 pb-10">
                 <div className="border-b border-slate-200 pb-4">
                     <h1 className="text-xl font-bold text-phaos-navy">Création du Compte Collaborateur</h1>
