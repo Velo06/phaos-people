@@ -163,13 +163,49 @@ class RhCollaborateurDetailController extends Controller
     {
         $personnel = Personnel::findOrFail($id);
 
+        // Normalisation des types avant validation
+        $input = $request->all();
+
+        if (!empty($input['diplomes']) && is_array($input['diplomes'])) {
+            foreach ($input['diplomes'] as $key => $d) {
+                if (array_key_exists('annee', $d)) {
+                    $input['diplomes'][$key]['annee'] = ($d['annee'] === null || $d['annee'] === '')
+                        ? null
+                        : (string) $d['annee'];
+                }
+                if (array_key_exists('etablissement', $d)) {
+                    $input['diplomes'][$key]['etablissement'] = ($d['etablissement'] === null || $d['etablissement'] === '')
+                        ? null
+                        : (string) $d['etablissement'];
+                }
+            }
+        }
+
+        if (!empty($input['competences']) && is_array($input['competences'])) {
+            foreach ($input['competences'] as $key => $c) {
+                if (isset($c['niveau']) && $c['niveau'] !== '') {
+                    $input['competences'][$key]['niveau'] = (int) $c['niveau'];
+                }
+            }
+        }
+
+        if (!empty($input['langues']) && is_array($input['langues'])) {
+            foreach ($input['langues'] as $key => $l) {
+                if (isset($l['niveau']) && $l['niveau'] !== '') {
+                    $input['langues'][$key]['niveau'] = (int) $l['niveau'];
+                }
+            }
+        }
+
+        $request->replace($input);
+
         $validated = $request->validate([
             'diplomes' => 'nullable|array',
             'diplomes.*.id' => 'nullable|integer',
             'diplomes.*.id_diplome' => 'nullable|integer',
             'diplomes.*.id_filiere' => 'nullable|integer',
-            'diplomes.*.etablissement' => 'required|string|max:200',
-            'diplomes.*.annee' => 'required|string|max:20',
+            'diplomes.*.etablissement' => 'nullable|string|max:200',
+            'diplomes.*.annee' => 'nullable|string|max:20',
 
             'competences' => 'nullable|array',
             'competences.*.id' => 'nullable|integer',
@@ -183,18 +219,21 @@ class RhCollaborateurDetailController extends Controller
         ]);
 
         DB::transaction(function () use ($personnel, $validated) {
-            // Diplômes : ajout / modification / suppression
             if (isset($validated['diplomes']) && method_exists($personnel, 'diplomes')) {
                 $rel = $personnel->diplomes();
                 $idsConserves = [];
 
                 foreach ($validated['diplomes'] as $d) {
-                    $payload = array_filter([
-                        'id_diplome' => $d['id_diplome'] ?? null,
-                        'id_filiere' => $d['id_filiere'] ?? null,
-                        'etablissement' => $d['etablissement'],
-                        'annee' => $d['annee'],
-                    ], fn ($v) => $v !== null && $v !== '');
+                    $payload = [
+                        'etablissement' => $d['etablissement'] ?? '',
+                        'annee' => $d['annee'] ?? '',
+                    ];
+                    if (!empty($d['id_diplome'])) {
+                        $payload['id_diplome'] = (int) $d['id_diplome'];
+                    }
+                    if (!empty($d['id_filiere'])) {
+                        $payload['id_filiere'] = (int) $d['id_filiere'];
+                    }
 
                     if (!empty($d['id'])) {
                         $modele = $rel->where('id', $d['id'])->first();
@@ -211,16 +250,17 @@ class RhCollaborateurDetailController extends Controller
                 $rel->whereNotIn('id', $idsConserves)->delete();
             }
 
-            // Compétences : ajout / modification / suppression
             if (isset($validated['competences']) && method_exists($personnel, 'competences')) {
                 $rel = $personnel->competences();
                 $idsConserves = [];
 
                 foreach ($validated['competences'] as $c) {
-                    $payload = array_filter([
-                        'id_competence' => $c['id_competence'] ?? null,
+                    $payload = [
                         'niveau' => (int) $c['niveau'],
-                    ], fn ($v) => $v !== null && $v !== '');
+                    ];
+                    if (!empty($c['id_competence'])) {
+                        $payload['id_competence'] = (int) $c['id_competence'];
+                    }
 
                     if (!empty($c['id'])) {
                         $modele = $rel->where('id', $c['id'])->first();
@@ -237,16 +277,17 @@ class RhCollaborateurDetailController extends Controller
                 $rel->whereNotIn('id', $idsConserves)->delete();
             }
 
-            // Langues : ajout / modification / suppression
             if (isset($validated['langues']) && method_exists($personnel, 'langues')) {
                 $rel = $personnel->langues();
                 $idsConserves = [];
 
                 foreach ($validated['langues'] as $l) {
-                    $payload = array_filter([
-                        'id_langue' => $l['id_langue'] ?? null,
+                    $payload = [
                         'niveau' => (int) $l['niveau'],
-                    ], fn ($v) => $v !== null && $v !== '');
+                    ];
+                    if (!empty($l['id_langue'])) {
+                        $payload['id_langue'] = (int) $l['id_langue'];
+                    }
 
                     if (!empty($l['id'])) {
                         $modele = $rel->where('id', $l['id'])->first();

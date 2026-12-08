@@ -13,19 +13,19 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
             id_filiere: d.id_filiere ?? d.filiere?.id ?? '',
             filiere: d.filiere?.libelle || '—',
             etablissement: d.etablissement ?? '',
-            annee: d.annee ?? '',
+            annee: d.annee !== null && d.annee !== undefined ? String(d.annee) : '',
         })),
         competences: (p.competences || []).map((comp) => ({
             id: comp.id,
             id_competence: comp.id_competence ?? comp.competence?.id ?? '',
             libelle: comp.competence?.descri || '—',
-            niveau: comp.niveau ?? 1,
+            niveau: comp.niveau !== null && comp.niveau !== undefined ? Number(comp.niveau) : 1,
         })),
         langues: (p.langues || []).map((lang) => ({
             id: lang.id,
             id_langue: lang.id_langue ?? lang.langue?.id ?? '',
             libelle: lang.langue?.libelle || '—',
-            niveau: lang.niveau ?? 1,
+            niveau: lang.niveau !== null && lang.niveau !== undefined ? Number(lang.niveau) : 1,
         })),
     });
 

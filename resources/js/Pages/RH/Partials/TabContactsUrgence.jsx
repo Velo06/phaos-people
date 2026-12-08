@@ -12,12 +12,14 @@ export default function TabContactsUrgence({ personnel }) {
         email_pro: p.email_pro ?? '',
         adresse_principale: p.adresse_principale ?? '',
         adresse_secondaire: p.adresse_secondaire ?? '',
-        contacts_urgence: (p.contacts_urgence || []).map((cu) => ({
-            id: cu.id,
-            nom: cu.nom ?? '',
-            relation: cu.relation ?? '',
-            contact: cu.contact ?? '',
-        })),
+        contacts_urgence: Array.isArray(p?.contacts_urgence)
+            ? p.contacts_urgence.map((cu) => ({
+                id: cu.id ?? null,
+                nom: cu.nom ?? '',
+                relation: cu.relation ?? '',
+                contact: cu.contact ?? '',
+            }))
+            : [],
     });
 
     const { data, setData, put, processing } = useForm(buildInitialData(personnel));
