@@ -107,6 +107,13 @@ export default function Index({ collaborateurs = [], filters = {} }) {
 
                                         <td className="py-3.5 px-4 text-right">
                                             <Link
+                                                href={route('rh.collaborateurs.detail', collab.id)}
+                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
+                                            >
+                                                <span>Détail</span>
+                                            </Link>
+
+                                            <Link
                                                 href={route('collaborateurs.dossier.show', collab.id)}
                                                 className="inline-flex items-center px-3 py-1.5 bg-[#004B87]/10 text-[#004B87] hover:bg-[#004B87] hover:text-white rounded text-xs font-bold transition-colors"
                                             >

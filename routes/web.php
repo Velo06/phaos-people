@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\CircuitValidationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\RhDashboardController;
 use App\Http\Controllers\DirectionDashboardController;
+use App\Http\Controllers\RhCollaborateurDetailController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -226,6 +227,23 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/taux-absenteisme', [DirectionDashboardController::class, 'tauxAbsenteisme'])
             ->name('absenteisme');
     });
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/rh/collaborateurs/{id}/detail', [RhCollaborateurDetailController::class, 'show'])
+        ->name('rh.collaborateurs.detail');
+
+    Route::put('/rh/collaborateurs/{id}/identite', [RhCollaborateurDetailController::class, 'updateIdentite'])
+        ->name('rh.collaborateurs.update.identite');
+
+    Route::put('/rh/collaborateurs/{id}/contacts', [RhCollaborateurDetailController::class, 'updateContacts'])
+        ->name('rh.collaborateurs.update.contacts');
+
+    Route::put('/rh/collaborateurs/{id}/carriere', [RhCollaborateurDetailController::class, 'updateCarriere'])
+        ->name('rh.collaborateurs.update.carriere');
+
+    Route::put('/rh/collaborateurs/{id}/qualifications', [RhCollaborateurDetailController::class, 'updateQualifications'])
+        ->name('rh.collaborateurs.update.qualifications');
 });
 
 require __DIR__.'/auth.php';
