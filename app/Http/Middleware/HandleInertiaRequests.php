@@ -52,6 +52,7 @@ class HandleInertiaRequests extends Middleware
             'est_chef_hierarchique' => fn () => ($user && $user->id_personnel)
                 ? Personnel::where('id_chef_hierarchique', (int) $user->id_personnel)->exists()
                 : false,
+            'est_direction' => in_array($roleCode, ['DIRECTION', 'DG', 'ADMIN', 'ADMINISTRATEUR'], true),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

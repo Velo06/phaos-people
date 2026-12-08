@@ -17,6 +17,7 @@ use App\Http\Controllers\EquipeController;
 use App\Http\Controllers\Admin\CircuitValidationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\RhDashboardController;
+use App\Http\Controllers\DirectionDashboardController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -210,6 +211,20 @@ Route::middleware(['auth'])->group(function () {
             ->name('absenteisme');
         Route::get('/completude-dossiers', [RhDashboardController::class, 'completudeDossiers'])
             ->name('completude-dossiers');
+    });
+});
+
+Route::middleware(['auth'])->group(function () {
+    // Dashboard Direction
+    Route::get('/dashboard/direction', [DashboardController::class, 'direction'])
+        ->name('dashboard.direction');
+
+    // Pages de détail Direction hors dashboard
+    Route::prefix('direction')->name('direction.')->group(function () {
+        Route::get('/suivi-onboarding', [DirectionDashboardController::class, 'suiviOnboarding'])
+            ->name('onboarding');
+        Route::get('/taux-absenteisme', [DirectionDashboardController::class, 'tauxAbsenteisme'])
+            ->name('absenteisme');
     });
 });
 

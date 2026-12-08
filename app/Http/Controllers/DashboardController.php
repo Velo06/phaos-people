@@ -23,18 +23,125 @@ class DashboardController extends Controller
 
         $roleCode = strtoupper(trim((string) ($user?->role?->code ?? '')));
 
-        // 1. Priorité au dashboard RH si l'utilisateur porte le rôle RH
+        // 1. Direction / Administration générale
+        if (in_array($roleCode, ['DIRECTION', 'DG', 'ADMIN', 'ADMINISTRATEUR'], true)) {
+            return $this->direction();
+        }
+
+        // 2. Ressources Humaines
         if (in_array($roleCode, ['RH', 'RESSOURCES_HUMAINES'], true)) {
             return $this->rh();
         }
 
-        // 2. Dashboard Chef hiérarchique s'il encadre au moins un collaborateur
+        // 3. Chef hiérarchique (encadre au moins un collaborateur direct)
         if ($user && $user->id_personnel && Personnel::where('id_chef_hierarchique', (int) $user->id_personnel)->exists()) {
             return $this->chefHierarchique();
         }
 
-        // 3. Dashboard Collaborateur par défaut
+        // 4. Collaborateur par défaut
         return $this->collaborateur();
+    }
+
+    public function direction()
+    {
+        $utilisateur = auth()->user();
+        $idPersonnelDir = (int) $utilisateur->id_personnel;
+        $dir = Personnel::with(['posteActuel', 'departement'])->findOrFail($idPersonnelDir);
+
+        $tousCollaborateurs = Personnel::with(['posteActuel', 'departement', 'utilisateur'])
+            ->orderBy('nom')
+            ->orderBy('prenom')
+            ->get();
+
+        $tousIds = $tousCollaborateurs->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        // 1. DEMANDES D'ABSENCE À VALIDER (étape Direction ou subordonné direct)
+        $etapesActives = CircuitValidation::with('roleResponsable')
+            ->where('circuit', 'ABSENCE')
+            ->where('est_actif', true)
+            ->get();
+
+        $etapesDirectionIds = $etapesActives
+            ->filter(function ($e) use ($utilisateur) {
+                $codeRole = strtoupper(trim((string) ($e->roleResponsable?->code ?? '')));
+                return in_array($codeRole, ['DIRECTION', 'DG', 'ADMIN', 'ADMINISTRATEUR'], true)
+                    || ($utilisateur->id_role && (int) $e->id_role_responsable === (int) $utilisateur->id_role);
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $etapesChefIds = $etapesActives
+            ->filter(fn ($e) => CircuitValidation::estEtapeChefHierarchique($e))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $demandesAValider = DemandeAbsence::with(['personnel', 'typeAbsence', 'statut', 'etapeCourante'])
+            ->whereNotNull('etape_circuit_courant')
+            ->where('id_personnel', '!=', $idPersonnelDir)
+            ->whereHas('statut', fn ($q) => $q->whereNotIn('code', self::STATUTS_CLOTURES))
+            ->where(function ($q) use ($etapesDirectionIds, $etapesChefIds, $idPersonnelDir) {
+                if (!empty($etapesDirectionIds)) {
+                    $q->whereIn('etape_circuit_courant', $etapesDirectionIds);
+                }
+                if (!empty($etapesChefIds)) {
+                    $q->orWhere(function ($sub) use ($etapesChefIds, $idPersonnelDir) {
+                        $sub->whereIn('etape_circuit_courant', $etapesChefIds)
+                            ->whereHas('personnel', fn ($p) => $p->where('id_chef_hierarchique', $idPersonnelDir));
+                    });
+                }
+            })
+            ->orderByDesc('date_heure_demande')
+            ->get();
+
+        // 2. SUIVI ONBOARDING GLOBAL
+        $progressionsOnboarding = $tousCollaborateurs->map(fn ($p) => $this->calculerEtatOnboarding($p));
+        $nbTotal = $tousCollaborateurs->count();
+        $onboardingTermines = $progressionsOnboarding->where('statut', 'TERMINE')->count();
+        $onboardingEnCours = $progressionsOnboarding->where('statut', '!=', 'TERMINE')->count();
+        $tauxMoyenOnboarding = $nbTotal > 0 ? (int) round($progressionsOnboarding->avg('pourcentage')) : 100;
+
+        // 3. TAUX D'ABSENTÉISME GLOBAL (Mois courant)
+        $debutMois = Carbon::today()->startOfMonth();
+        $finMois = Carbon::today()->endOfMonth();
+        $statsAbsenteisme = $this->calculerStatsAbsenteismeEquipe($tousIds, $debutMois, $finMois);
+
+        // 4. COMPTES COLLABORATEURS À VALIDER
+        $comptesSummary = $this->compterComptesEnAttente();
+
+        return Inertia::render('Dashboard/Direction', [
+            'direction' => [
+                'nom_complet' => trim(($dir->prenom ?? '') . ' ' . ($dir->nom ?? '')),
+                'poste' => $dir->posteActuel?->libelle ?? $dir->posteActuel?->nom ?? 'Direction Générale',
+                'effectif_total' => $nbTotal,
+            ],
+            'validationsSummary' => [
+                'a_valider_count' => $demandesAValider->count(),
+                'dernieres_demandes' => $demandesAValider->take(4)->map(fn ($d) => [
+                    'id' => $d->id,
+                    'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
+                    'type_absence' => $d->typeAbsence?->libelle,
+                    'date_debut' => $d->date_debut,
+                    'date_fin' => $d->date_fin ?? $d->date_debut,
+                    'hors_delai' => (bool) $d->hors_delai,
+                ])->all(),
+            ],
+            'onboardingSummary' => [
+                'taux_moyen' => $tauxMoyenOnboarding,
+                'termines_count' => $onboardingTermines,
+                'en_cours_count' => $onboardingEnCours,
+                'total_effectif' => $nbTotal,
+            ],
+            'absenteismeSummary' => [
+                'mois_libelle' => $debutMois->translatedFormat('F Y'),
+                'taux_absenteisme' => $statsAbsenteisme['taux_global'],
+                'jours_absence_total' => $statsAbsenteisme['jours_absence_total'],
+                'jours_ouvrables_total' => $statsAbsenteisme['jours_ouvrables_equipe'],
+                'collaborateurs_absents_count' => $statsAbsenteisme['collaborateurs_concernes'],
+            ],
+            'comptesSummary' => $comptesSummary,
+        ]);
     }
 
     public function collaborateur()
@@ -118,7 +225,7 @@ class DashboardController extends Controller
                 'nom_complet' => trim(($personnel->prenom ?? '') . ' ' . ($personnel->nom ?? '')),
                 'matricule' => $personnel->matricule ?? null,
                 'poste' => $personnel->posteActuel?->libelle ?? $personnel->posteActuel?->nom ?? 'Collaborateur',
-                'service' => $personnel->service?->libelle ?? $personnel->service?->nom ?? null,
+                'service' => $personnel->departement?->libelle ?? $personnel->departement?->nom ?? null,
             ],
             'absencesSummary' => $absencesSummary,
             'dossierSummary' => $dossierSummary,
@@ -318,7 +425,7 @@ class DashboardController extends Controller
             'chef' => [
                 'nom_complet' => trim(($chef->prenom ?? '') . ' ' . ($chef->nom ?? '')),
                 'poste' => $chef->posteActuel?->libelle ?? $chef->posteActuel?->nom ?? 'Responsable hiérarchique',
-                'service' => $chef->service?->libelle ?? $chef->service?->nom ?? null,
+                'service' => $chef->departement?->libelle ?? $chef->departement?->nom ?? null,
                 'effectif_equipe' => $nbEquipe,
             ],
             'validationsSummary' => [

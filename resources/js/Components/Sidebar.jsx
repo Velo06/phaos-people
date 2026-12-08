@@ -17,13 +17,15 @@ const Sidebar = React.memo(({ authUser }) => {
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
         }
     `;
-    const { est_rh, est_chef_hierarchique } = usePage().props;
+    const { est_direction, est_rh, est_chef_hierarchique } = usePage().props;
 
-    const dashboardHref = est_rh
+    const dashboardHref = est_direction
+        ? '/dashboard/direction'
+        : est_rh
         ? '/dashboard/rh'
         : est_chef_hierarchique
-        ? '/dashboard/chef-hierarchique'
-        : '/dashboard';
+            ? '/dashboard/chef-hierarchique'
+            : '/dashboard';
     return (
         <aside
             className="w-64 bg-white border-r border-slate-200 min-h-screen flex flex-col justify-between shrink-0 select-none"
