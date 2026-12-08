@@ -33,7 +33,7 @@ class RhCollaborateurDetailController extends Controller
 
         $collaborateur = Personnel::with($relationsExistantes)->findOrFail($id);
 
-        return Inertia::render('Rh/CollaborateurDetail', [
+        return Inertia::render('RH/CollaborateurDetail', [
             'personnel' => $collaborateur,
             'postesDisponibles' => class_exists(\App\Models\Poste::class)
                 ? \App\Models\Poste::orderBy('libelle')->get(['id', 'libelle'])
