@@ -10,7 +10,7 @@ export default function MesInterims({ demandes = [] }) {
             <Head title="Mes Intérims Validés - PHAOS PEOPLE" />
             <Link
                 href={route('absences.en-cours')}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+                className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
             >
                 <ArrowLeft size={13} />
                 <span>Retour</span>
@@ -49,7 +49,7 @@ export default function MesInterims({ demandes = [] }) {
                                             {/* Collaborateur remplacé */}
                                             <td className="py-3.5 px-4">
                                                 <div className="inline-flex items-center gap-1.5 font-bold text-phaos-navy">
-                                                    <UserCheck size={14} className="text-[#004B87]" />
+                                                    <UserCheck size={14} className="text-orange-600" />
                                                     <span>{d.demandeur}</span>
                                                 </div>
                                             </td>

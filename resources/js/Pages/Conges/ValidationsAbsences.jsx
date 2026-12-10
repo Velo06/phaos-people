@@ -136,7 +136,7 @@ export default function ValidationsAbsences({ demandes = [], filtre = 'a_traiter
                         <span className="font-bold text-phaos-navy uppercase mr-2">Circuit actif :</span>
                         {circuitComplet.map((etape, idx) => (
                             <React.Fragment key={etape.id}>
-                                <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-[#004B87] font-semibold">
+                                <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-orange-600 font-semibold">
                                     {etape.ordre}. {etape.libelle}
                                 </span>
                                 {idx < circuitComplet.length - 1 && (
@@ -221,7 +221,7 @@ export default function ValidationsAbsences({ demandes = [], filtre = 'a_traiter
                                                                 href={`/storage/${d.piece_jointe.replace(/^\/+/, '')}`}
                                                                 target="_blank"
                                                                 rel="noreferrer"
-                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#004B87] hover:underline"
+                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:underline"
                                                             >
                                                                 <span>Pièce jointe</span>
                                                                 <ExternalLink size={11} />

@@ -33,7 +33,7 @@ export default function TauxAbsenteisme({
                     <div>
                         <Link
                             href={route('dashboard.direction')}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
                         >
                             <ArrowLeft size={13} />
                             <span>Retour au tableau de bord Direction</span>
@@ -107,7 +107,7 @@ export default function TauxAbsenteisme({
                         {repartitionTypes.map((item, idx) => (
                             <span
                                 key={idx}
-                                className="px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-[#004B87] font-semibold"
+                                className="px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-orange-600 font-semibold"
                             >
                                 {item.type} : <strong>{item.jours} j</strong>
                             </span>

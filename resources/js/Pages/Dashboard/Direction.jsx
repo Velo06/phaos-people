@@ -78,7 +78,7 @@ export default function Direction({
                     {/* 1. Demandes d'absence à valider */}
                     <Link
                         href={route('absences.validations.index')}
-                        className="phaos-card group hover:border-[#004B87] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                        className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
@@ -86,7 +86,7 @@ export default function Direction({
                                     <Clock size={18} />
                                 </div>
                                 <div>
-                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-[#004B87]">
+                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
                                         Demandes d'absence à valider
                                     </h2>
                                     <p className="text-[11px] text-slate-500">
@@ -96,7 +96,7 @@ export default function Direction({
                             </div>
                             <ArrowRight
                                 size={16}
-                                className="text-slate-400 group-hover:text-[#004B87] group-hover:translate-x-0.5 transition-transform"
+                                className="text-slate-400 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-transform"
                             />
                         </div>
 
@@ -115,7 +115,7 @@ export default function Direction({
                             </span>
                         </div>
 
-                        <div className="text-[11px] font-semibold text-[#004B87]">
+                        <div className="text-[11px] font-semibold text-orange-600">
                             Ouvrir la file de validation →
                         </div>
                     </Link>
@@ -123,7 +123,7 @@ export default function Direction({
                     {/* 2. Suivi Onboarding */}
                     <Link
                         href={route('direction.onboarding')}
-                        className="phaos-card group hover:border-[#004B87] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                        className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
@@ -131,7 +131,7 @@ export default function Direction({
                                     <Rocket size={18} />
                                 </div>
                                 <div>
-                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-[#004B87]">
+                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
                                         Suivi Onboarding
                                     </h2>
                                     <p className="text-[11px] text-slate-500">
@@ -141,7 +141,7 @@ export default function Direction({
                             </div>
                             <ArrowRight
                                 size={16}
-                                className="text-slate-400 group-hover:text-[#004B87] group-hover:translate-x-0.5 transition-transform"
+                                className="text-slate-400 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-transform"
                             />
                         </div>
 
@@ -160,22 +160,22 @@ export default function Direction({
 
                         <div className="flex items-center justify-between text-[11px]">
                             <span className="text-slate-500">{onboardingEnCours} en cours</span>
-                            <span className="font-semibold text-[#004B87]">Voir le détail →</span>
+                            <span className="font-semibold text-orange-600">Voir le détail →</span>
                         </div>
                     </Link>
 
                     {/* 3. Suivi Taux d'Absentéisme */}
                     <Link
                         href={route('direction.absenteisme')}
-                        className="phaos-card group hover:border-[#004B87] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                        className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
-                                <div className="p-2.5 rounded-lg bg-sky-50 text-[#004B87] border border-sky-200">
+                                <div className="p-2.5 rounded-lg bg-sky-50 text-orange-600 border border-sky-200">
                                     <Activity size={18} />
                                 </div>
                                 <div>
-                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-[#004B87]">
+                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
                                         Suivi Taux d'Absentéisme
                                     </h2>
                                     <p className="text-[11px] text-slate-500 capitalize">
@@ -185,7 +185,7 @@ export default function Direction({
                             </div>
                             <ArrowRight
                                 size={16}
-                                className="text-slate-400 group-hover:text-[#004B87] group-hover:translate-x-0.5 transition-transform"
+                                className="text-slate-400 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-transform"
                             />
                         </div>
 
@@ -202,14 +202,14 @@ export default function Direction({
                             <span className="text-slate-500">
                                 {collaborateurs_absents_count} collaborateur(s) absent(s)
                             </span>
-                            <span className="font-semibold text-[#004B87]">Voir l'analyse →</span>
+                            <span className="font-semibold text-orange-600">Voir l'analyse →</span>
                         </div>
                     </Link>
 
                     {/* 4. Comptes collaborateurs à valider */}
                     <Link
                         href="/direction/comptes-a-valider"
-                        className="phaos-card group hover:border-[#004B87] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                        className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
@@ -217,7 +217,7 @@ export default function Direction({
                                     <UserCheck size={18} />
                                 </div>
                                 <div>
-                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-[#004B87]">
+                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
                                         Comptes collaborateurs à valider
                                     </h2>
                                     <p className="text-[11px] text-slate-500">
@@ -227,7 +227,7 @@ export default function Direction({
                             </div>
                             <ArrowRight
                                 size={16}
-                                className="text-slate-400 group-hover:text-[#004B87] group-hover:translate-x-0.5 transition-transform"
+                                className="text-slate-400 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-transform"
                             />
                         </div>
 
@@ -260,7 +260,7 @@ export default function Direction({
                                     ? `${comptesEnAttenteCount} compte(s) à valider`
                                     : 'Tous les comptes sont validés'}
                             </span>
-                            <span className="font-semibold text-[#004B87]">Consulter →</span>
+                            <span className="font-semibold text-orange-600">Consulter →</span>
                         </div>
                     </Link>
                 </div>

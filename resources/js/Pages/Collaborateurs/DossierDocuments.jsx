@@ -182,7 +182,7 @@ export default function DossierDocuments({
                         {permissions.estRh && (
                             <a
                                 href={route('collaborateurs.dossier.telecharger', personnel.id)}
-                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:border-[#004B87] hover:text-[#004B87] shadow-sm transition-colors"
+                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:border-orange-500 hover:text-orange-600 shadow-sm transition-colors"
                             >
                                 <FolderDown size={15} />
                                 <span>Télécharger le dossier</span>
@@ -311,7 +311,7 @@ export default function DossierDocuments({
                                                                             href={`/storage/${doc.chemin_fichier}`}
                                                                             target="_blank"
                                                                             rel="noopener noreferrer"
-                                                                            className="inline-flex items-center gap-1.5 font-semibold text-[#004B87] hover:underline"
+                                                                            className="inline-flex items-center gap-1.5 font-semibold text-orange-600 hover:underline"
                                                                         >
                                                                             <FileCheck size={13} />
                                                                             <span>

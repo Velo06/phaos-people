@@ -32,7 +32,7 @@ export default function CompletudeDossiers({ dossiers = [] }) {
                 <div className="border-b border-slate-200 pb-4">
                     <Link
                         href={route('dashboard.rh')}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
                     >
                         <ArrowLeft size={13} />
                         <span>Retour au tableau de bord RH</span>

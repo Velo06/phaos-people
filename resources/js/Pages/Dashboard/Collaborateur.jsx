@@ -105,7 +105,7 @@ export default function Collaborateur({
                                     </div>
                                 </div>
                             </div>
-                            <ArrowRight size={16} className="text-[#004B87] shrink-0" />
+                            <ArrowRight size={16} className="text-orange-600 shrink-0" />
                         </div>
                     </Link>
                 )}
@@ -115,7 +115,7 @@ export default function Collaborateur({
                     {/* Carte 1 : Demande & Validation d'Absence */}
                     <Link
                         href={route('absences.en-cours')}
-                        className="phaos-card group hover:border-[#004B87] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                        className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
@@ -123,7 +123,7 @@ export default function Collaborateur({
                                     <Clock size={18} />
                                 </div>
                                 <div>
-                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-[#004B87]">
+                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
                                         Demandes d'Absence
                                     </h2>
                                     <p className="text-[11px] text-slate-500">
@@ -133,7 +133,7 @@ export default function Collaborateur({
                             </div>
                             <ArrowRight
                                 size={16}
-                                className="text-slate-400 group-hover:text-[#004B87] group-hover:translate-x-0.5 transition-transform"
+                                className="text-slate-400 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-transform"
                             />
                         </div>
 
@@ -167,7 +167,7 @@ export default function Collaborateur({
                         <div className="flex items-center justify-between text-[11px] text-slate-600 pt-1">
                             <span>Voir mes demandes en cours</span>
                             {interims_a_venir_count > 0 && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-[#004B87] font-bold">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-orange-600 font-bold">
                                     <UserCheck size={11} />
                                     {interims_a_venir_count} intérim(s)
                                 </span>
@@ -178,7 +178,7 @@ export default function Collaborateur({
                     {/* Carte 2 : Complétude du Dossier RH */}
                     <Link
                         href={route('profile.edit')}
-                        className="phaos-card group hover:border-[#004B87] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                        className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
@@ -186,13 +186,13 @@ export default function Collaborateur({
                                     className={`p-2.5 rounded-lg border ${
                                         dossierComplet
                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                            : 'bg-sky-50 text-[#004B87] border-sky-200'
+                                            : 'bg-sky-50 text-orange-600 border-sky-200'
                                     }`}
                                 >
                                     <FolderOpen size={18} />
                                 </div>
                                 <div>
-                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-[#004B87]">
+                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
                                         Complétude du Dossier
                                     </h2>
                                     <p className="text-[11px] text-slate-500">
@@ -202,14 +202,14 @@ export default function Collaborateur({
                             </div>
                             <ArrowRight
                                 size={16}
-                                className="text-slate-400 group-hover:text-[#004B87] group-hover:translate-x-0.5 transition-transform"
+                                className="text-slate-400 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-transform"
                             />
                         </div>
 
                         <div className="space-y-2">
                             <div className="flex items-center justify-between text-xs font-bold">
                                 <span className="text-slate-600">Progression</span>
-                                <span className={dossierComplet ? 'text-emerald-700' : 'text-[#004B87]'}>
+                                <span className={dossierComplet ? 'text-emerald-700' : 'text-orange-600'}>
                                     {dossierPct}%
                                 </span>
                             </div>
@@ -241,7 +241,7 @@ export default function Collaborateur({
                     {/* Carte 3 : État Onboarding */}
                     <Link
                         href={route('onboarding.index')}
-                        className="phaos-card group hover:border-[#004B87] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                        className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
@@ -255,7 +255,7 @@ export default function Collaborateur({
                                     <Rocket size={18} />
                                 </div>
                                 <div>
-                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-[#004B87]">
+                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
                                         État Onboarding
                                     </h2>
                                     <p className="text-[11px] text-slate-500">
@@ -265,7 +265,7 @@ export default function Collaborateur({
                             </div>
                             <ArrowRight
                                 size={16}
-                                className="text-slate-400 group-hover:text-[#004B87] group-hover:translate-x-0.5 transition-transform"
+                                className="text-slate-400 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-transform"
                             />
                         </div>
 

@@ -48,7 +48,7 @@ export default function CollaborateurDetail({
                     <div>
                         <Link
                             href="/collaborateurs"
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
                         >
                             <ArrowLeft size={13} />
                             <span>Retour à la liste des collaborateurs</span>

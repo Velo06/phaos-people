@@ -155,7 +155,7 @@ export default function CreationCollaborateur({
             <Head title="Nouveau Collaborateur - PHAOS PEOPLE" />
             <Link
                 href="/rh/comptes-collaborateurs"
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+                className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
             >
                 <ArrowLeft size={13} />
                 <span>Retour</span>
@@ -367,7 +367,7 @@ export default function CreationCollaborateur({
                                         <option value="">Diplôme...</option>
                                         {diplomeOptions.map(d => <option key={d.id} value={d.id}>{d.libelle}</option>)}
                                     </select>
-                                    <button type="button" onClick={() => handleQuickAdd('diplome', index)} className="px-2.5 bg-sky-100 text-[#004B87] font-bold rounded hover:bg-sky-200" title="Créer un diplôme">+</button>
+                                    <button type="button" onClick={() => handleQuickAdd('diplome', index)} className="px-2.5 bg-sky-100 text-orange-600 font-bold rounded hover:bg-sky-200" title="Créer un diplôme">+</button>
                                 </div>
                                 <div className="md:col-span-3">
                                     <input type="text" className="phaos-input" placeholder="Établissement" value={dip.etablissement} onChange={e => {
@@ -385,7 +385,7 @@ export default function CreationCollaborateur({
                                         <option value="">Filière...</option>
                                         {filiereOptions.map(f => <option key={f.id} value={f.id}>{f.libelle}</option>)}
                                     </select>
-                                    <button type="button" onClick={() => handleQuickAdd('filiere', index)} className="px-2.5 bg-sky-100 text-[#004B87] font-bold rounded hover:bg-sky-200" title="Créer une filière">+</button>
+                                    <button type="button" onClick={() => handleQuickAdd('filiere', index)} className="px-2.5 bg-sky-100 text-orange-600 font-bold rounded hover:bg-sky-200" title="Créer une filière">+</button>
                                 </div>
                                 <div className="md:col-span-1">
                                     <input type="number" className="phaos-input" placeholder="Année" value={dip.annee} onChange={e => {
@@ -418,7 +418,7 @@ export default function CreationCollaborateur({
                                         <option value="">Sélectionner compétence...</option>
                                         {competenceOptions.map(c => <option key={c.id} value={c.id}>{c.descri}</option>)}
                                     </select>
-                                    <button type="button" onClick={() => handleQuickAdd('competence', index)} className="px-2.5 bg-sky-100 text-[#004B87] font-bold rounded hover:bg-sky-200" title="Créer une compétence">+</button>
+                                    <button type="button" onClick={() => handleQuickAdd('competence', index)} className="px-2.5 bg-sky-100 text-orange-600 font-bold rounded hover:bg-sky-200" title="Créer une compétence">+</button>
                                 </div>
                                 <div className="md:col-span-3">
                                     <input type="number" step="0.1" min="1" max="5" className="phaos-input" placeholder="Niveau (1.0 à 5.0)" value={comp.niveau} onChange={e => {
@@ -451,7 +451,7 @@ export default function CreationCollaborateur({
                                         <option value="">Sélectionner langue...</option>
                                         {langueOptions.map(l => <option key={l.id} value={l.id}>{l.libelle}</option>)}
                                     </select>
-                                    <button type="button" onClick={() => handleQuickAdd('langue', index)} className="px-2.5 bg-sky-100 text-[#004B87] font-bold rounded hover:bg-sky-200" title="Créer une langue">+</button>
+                                    <button type="button" onClick={() => handleQuickAdd('langue', index)} className="px-2.5 bg-sky-100 text-orange-600 font-bold rounded hover:bg-sky-200" title="Créer une langue">+</button>
                                 </div>
                                 <div className="md:col-span-3">
                                     <input type="number" step="0.1" min="1" max="5" className="phaos-input" placeholder="Niveau (1.0 à 5.0)" value={lg.niveau} onChange={e => {

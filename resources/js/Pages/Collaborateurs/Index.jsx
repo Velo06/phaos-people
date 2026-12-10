@@ -115,7 +115,7 @@ export default function Index({ collaborateurs = [], filters = {} }) {
 
                                             <Link
                                                 href={route('collaborateurs.dossier.show', collab.id)}
-                                                className="inline-flex items-center px-3 py-1.5 bg-[#004B87]/10 text-[#004B87] hover:bg-[#004B87] hover:text-white rounded text-xs font-bold transition-colors"
+                                                className="inline-flex items-center px-3 py-1.5 bg-[#004B87]/10 text-orange-600 hover:bg-[#004B87] hover:text-white rounded text-xs font-bold transition-colors"
                                             >
                                                 Ouvrir le dossier
                                             </Link>

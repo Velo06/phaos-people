@@ -239,7 +239,7 @@ export default function OnboardingIndex({ parcours = [], etapeActiveId, progress
                                                 className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2"
                                             >
                                                 <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
-                                                    <FileText size={16} className="text-[#004B87]" />
+                                                    <FileText size={16} className="text-orange-600" />
                                                     <span>
                                                         {pIdx + 1}. {point.titre}
                                                     </span>
@@ -261,7 +261,7 @@ export default function OnboardingIndex({ parcours = [], etapeActiveId, progress
                                                                 }
                                                                 target="_blank"
                                                                 rel="noreferrer"
-                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-[#004B87] hover:bg-sky-50"
+                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-orange-600 hover:bg-sky-50"
                                                             >
                                                                 <ExternalLink size={13} />
                                                                 <span>Support {sIdx + 1}</span>
@@ -301,7 +301,7 @@ export default function OnboardingIndex({ parcours = [], etapeActiveId, progress
                                                 className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-mono text-sm font-bold border ${
                                                     tempsRestant <= 3
                                                         ? 'bg-red-50 text-red-700 border-red-200'
-                                                        : 'bg-sky-50 text-[#004B87] border-sky-200'
+                                                        : 'bg-sky-50 text-orange-600 border-sky-200'
                                                 }`}
                                             >
                                                 <Clock size={16} />
@@ -359,7 +359,7 @@ export default function OnboardingIndex({ parcours = [], etapeActiveId, progress
                                                                             [questionCourante.id]: rep.id,
                                                                         }))
                                                                     }
-                                                                    className="text-[#004B87]"
+                                                                    className="text-orange-600"
                                                                 />
                                                                 <span>{rep.reponse}</span>
                                                             </label>

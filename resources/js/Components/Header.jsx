@@ -55,7 +55,7 @@ const Header = React.memo(({ authUser }) => {
                         aria-label="Ouvrir le menu utilisateur"
                         className="flex items-center gap-2 p-1 rounded-full border border-slate-200 hover:border-sky-500 focus:outline-none transition-all"
                     >
-                        <div className="w-8 h-8 rounded-full bg-[#004B87] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                        <div className="w-8 h-8 rounded-full bg-[#EA580C] text-white flex items-center justify-center font-bold text-xs shadow-xs">
                             {personnel?.prenom?.[0] || 'U'}
                         </div>
                     </button>

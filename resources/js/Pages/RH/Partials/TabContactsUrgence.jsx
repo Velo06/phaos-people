@@ -134,7 +134,7 @@ export default function TabContactsUrgence({ personnel }) {
                         <button
                             type="button"
                             onClick={ajouterContactUrgence}
-                            className="text-xs font-bold text-[#004B87] hover:underline"
+                            className="text-xs font-bold text-orange-600 hover:underline"
                         >
                             + Ajouter un contact
                         </button>

@@ -13,7 +13,7 @@ const Sidebar = React.memo(({ authUser }) => {
     const getLinkClass = (path) => `
         flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all duration-150
         ${isActive(path)
-            ? 'bg-[#004B87] text-white shadow-sm shadow-sky-900/20 font-semibold'
+            ? 'bg-[#EA580C] text-white shadow-sm shadow-sky-900/20 font-semibold'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
         }
     `;
@@ -39,7 +39,7 @@ const Sidebar = React.memo(({ authUser }) => {
 
                 {/* Section rôle dynamique */}
                 <div className="px-3 py-1.5 mb-3 rounded bg-sky-50 border border-sky-100 text-center">
-                    <span className="text-[11px] font-bold tracking-wider text-[#004B87] uppercase">
+                    <span className="text-[11px] font-bold tracking-wider text-slate-800 uppercase">
                         ESPACE {role.toUpperCase()}
                     </span>
                 </div>
@@ -71,7 +71,7 @@ const Sidebar = React.memo(({ authUser }) => {
 
                     {/* Section Congés */}
                     <div className="pt-2">
-                        <Link href="/absences/en-cours" className={getLinkClass('/abbsences/en-cours')}>
+                        <Link href="/absences/en-cours" className={getLinkClass('/absences/en-cours')}>
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                             <span>Demande d'absence</span>
                         </Link>
@@ -104,7 +104,7 @@ const Sidebar = React.memo(({ authUser }) => {
                     {/* Liens spécifiques RH & Direction */}
                     {(role === 'RH') && (
                         <div className="pt-2">
-                            <Link href="/collaborateurs" className={getLinkClass('/collaborateurs/{idPersonnel}/dossier')}>
+                            <Link href="/collaborateurs" className={getLinkClass('/collaborateurs')}>
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
                                 <span>Collaborateurs</span>
                             </Link>

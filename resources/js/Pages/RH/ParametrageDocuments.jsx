@@ -338,7 +338,7 @@ export default function ParametrageDocuments({ categories = [], typesDocuments =
                                                 <span
                                                     className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                                                         t.origine === 'entreprise'
-                                                            ? 'bg-sky-50 text-[#004B87]'
+                                                            ? 'bg-sky-50 text-orange-600'
                                                             : 'bg-slate-100 text-slate-700'
                                                     }`}
                                                 >

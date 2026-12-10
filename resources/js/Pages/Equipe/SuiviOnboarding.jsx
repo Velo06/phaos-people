@@ -40,7 +40,7 @@ export default function SuiviOnboarding({ collaborateurs = [] }) {
                     <div>
                         <Link
                             href={route('dashboard.chef')}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
                         >
                             <ArrowLeft size={13} />
                             <span>Retour au tableau de bord</span>

@@ -110,7 +110,7 @@ export default function DemandesEnCours({ demandes = [] }) {
                                                         href={`/storage/${d.piece_jointe.replace(/^\/+/, '')}`}
                                                         target="_blank"
                                                         rel="noreferrer"
-                                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#004B87] hover:underline"
+                                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:underline"
                                                     >
                                                         <span>Justificatif</span>
                                                         <ExternalLink size={11} />

@@ -80,7 +80,7 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                                 {stats.total}
                             </div>
                         </div>
-                        <Users size={22} className="text-[#004B87]" />
+                        <Users size={22} className="text-orange-600" />
                     </div>
 
                     <div className="phaos-card py-3.5 px-4 flex items-center justify-between">
@@ -235,7 +235,7 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                                                 {c.nb_demandes_en_attente > 0 ? (
                                                     <Link
                                                         href={route('absences.validations.index')}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-[#004B87] hover:bg-sky-200"
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-orange-600 hover:bg-sky-200"
                                                     >
                                                         <span>{c.nb_demandes_en_attente} à traiter</span>
                                                     </Link>

@@ -73,7 +73,7 @@ export default function ComptesCollaborateurs({
                             <span className="block text-xs text-slate-500">Total des comptes</span>
                             <span className="text-2xl font-bold text-phaos-navy">{stats.total}</span>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-sky-50 text-[#004B87]">
+                        <div className="p-2.5 rounded-xl bg-sky-50 text-orange-600">
                             <Users size={20} />
                         </div>
                     </div>

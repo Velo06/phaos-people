@@ -17,7 +17,7 @@ export default function HistoriqueDemandes({ demandes = [] }) {
             <Head title="Historique de mes Absences - PHAOS PEOPLE" />
             <Link
                 href={route('absences.en-cours')}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline mb-1"
+                className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
             >
                 <ArrowLeft size={13} />
                 <span>Retour</span>
@@ -79,7 +79,7 @@ export default function HistoriqueDemandes({ demandes = [] }) {
                                                         href={`/storage/${d.piece_jointe.replace(/^\/+/, '')}`}
                                                         target="_blank"
                                                         rel="noreferrer"
-                                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#004B87] hover:underline"
+                                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:underline"
                                                     >
                                                         <span>Justificatif</span>
                                                         <ExternalLink size={11} />
