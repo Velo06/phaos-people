@@ -1,6 +1,6 @@
 import React from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Filter } from 'lucide-react';
+import { ArrowLeft, Filter, RotateCcw } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
@@ -32,6 +32,31 @@ export default function TauxAbsenteisme({
                 departement_id: nouveauxFiltres.departement_id ?? filtres.departement_id,
                 type_absence_id: nouveauxFiltres.type_absence_id ?? filtres.type_absence_id,
                 type_permission_id: nouveauxFiltres.type_permission_id ?? filtres.type_permission_id,
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            }
+        );
+    };
+    const moisCourant = new Date().toISOString().slice(0, 7);
+
+    const aDesFiltresActifs = Boolean(
+        (filtres.mois && filtres.mois !== moisCourant) ||
+            filtres.departement_id ||
+            filtres.type_absence_id ||
+            filtres.type_permission_id
+    );
+
+    const reinitialiserFiltres = () => {
+        router.get(
+            route(route().current()),
+            {
+                mois: moisCourant,
+                departement_id: '',
+                type_absence_id: '',
+                type_permission_id: '',
             },
             {
                 preserveState: true,
@@ -82,9 +107,23 @@ export default function TauxAbsenteisme({
 
                 {/* Barre de filtres */}
                 <div className="phaos-card space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-bold text-phaos-navy uppercase tracking-wider">
-                        <Filter size={14} className="text-orange-600" />
-                        <span>Filtres d'analyse</span>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs font-bold text-phaos-navy uppercase tracking-wider">
+                            <Filter size={14} className="text-orange-600" />
+                            <span>Filtres d'analyse</span>
+                        </div>
+
+                        {aDesFiltresActifs && (
+                            <button
+                                type="button"
+                                onClick={reinitialiserFiltres}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold transition-colors"
+                            >
+                                <RotateCcw size={13} />
+                                <span>Réinitialiser les filtres</span>
+                            </button>
+                        )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
