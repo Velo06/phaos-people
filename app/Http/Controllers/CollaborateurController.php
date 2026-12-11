@@ -121,6 +121,8 @@ class CollaborateurController extends Controller
             'diplome' => 'array',
             'competence' => 'array',
             'langue' => 'array',
+
+            'solde_acquis_initial' => 24,
         ]);
 
         DB::transaction(function () use ($validated, $request) {
@@ -186,6 +188,21 @@ class CollaborateurController extends Controller
                 'duree_contrat' => $validated['duree_contrat'] ?? null,
                 'date_fin' => $validated['date_fin'] ?? null,
             ]);
+
+            // 5 bis. Initialisation dans `solde_conge` pour l'année d'entrée (ou année courante)
+            $anneeConge = (int) \Carbon\Carbon::parse($validated['date_entree'])->year;
+
+            DB::table('solde_conge')->updateOrInsert(
+                [
+                    'id_personnel' => $personnel->id,
+                    'annee' => $anneeConge,
+                ],
+                [
+                    'solde_acquis' => (float) ($validated['solde_acquis_initial'] ?? 0),
+                    'solde_pris' => 0,
+                    'reliquat_precedent' => (float) ($validated['reliquat_precedent'] ?? 0),
+                ]
+            );
 
             // 6. Insertion dans `utilisateur` (date_validation NULL = en attente Direction)
             Utilisateur::create([
