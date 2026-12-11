@@ -46,6 +46,7 @@ class DashboardController extends Controller
 
     public function direction()
     {
+        $this->autoriserRoleDashboard(['DG']);
         $utilisateur = auth()->user();
         $idPersonnelDir = (int) $utilisateur->id_personnel;
         $dir = Personnel::with(['posteActuel', 'departement'])->findOrFail($idPersonnelDir);
@@ -148,6 +149,7 @@ class DashboardController extends Controller
 
     public function collaborateur()
     {
+        $this->autoriserRoleDashboard(['COLLAB']);
         $utilisateur = auth()->user(); // App\Models\Utilisateur
         $idPersonnel = (int) $utilisateur->id_personnel;
         $annee = Carbon::today()->year;
@@ -423,6 +425,7 @@ public static function calculerCompletudeDossier($personnel, $typesDocumentsRequ
 
     public function chefHierarchique()
     {
+        $this->autoriserRoleDashboard(['MANAGER']);
         $utilisateur = auth()->user(); // App\Models\Utilisateur
         $idChef = (int) $utilisateur->id_personnel;
         $chef = Personnel::with(['posteActuel', 'departement'])->findOrFail($idChef);
@@ -574,6 +577,7 @@ public static function calculerCompletudeDossier($personnel, $typesDocumentsRequ
 
     public function rh()
     {
+        $this->autoriserRoleDashboard(['RH']);
         $utilisateur = auth()->user();
         $idPersonnelRh = (int) $utilisateur->id_personnel;
         $rh = Personnel::with(['posteActuel', 'departement'])->findOrFail($idPersonnelRh);
@@ -727,6 +731,19 @@ public static function calculerCompletudeDossier($personnel, $typesDocumentsRequ
             'identifiant' => $u->login ?? ($u->personnel?->email_pro ?? $u->personnel?->email ?? '—'),
         ])->all(),
     ];
+}
+
+// Exemple de vérification dans DashboardController ou un middleware dédié
+private function autoriserRoleDashboard(array $rolesAutorises): void
+{
+    $user = auth()->user();
+    $codeRole = strtoupper(trim((string) ($user?->role?->code ?? '')));
+
+    $rolesNormalises = array_map(fn ($r) => strtoupper(trim($r)), $rolesAutorises);
+
+    if ($codeRole === '' || !in_array($codeRole, $rolesNormalises, true)) {
+        abort(403, 'Accès non autorisé à ce tableau de bord.');
+    }
 }
 
 }

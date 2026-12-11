@@ -33,7 +33,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/conges/demande', [AbsenceController::class, 'store'])->name('conges.store');
 });
 
-Route::middleware(['auth', 'role:RH,Administrateur Système'])->group(function () {
+Route::middleware(['auth', 'role:RH'])->group(function () {
     Route::get('/rh/collaborateur/creer', [CollaborateurController::class, 'create'])->name('rh.collaborateur.creer');
     Route::post('/rh/collaborateur', [CollaborateurController::class, 'store'])->name('rh.collaborateur.store');
 
@@ -44,7 +44,7 @@ Route::middleware(['auth', 'role:RH,Administrateur Système'])->group(function (
     Route::post('/rh/quick-add/competence', [CollaborateurController::class, 'storeCompetenceQuick']);
 });
 
-Route::middleware(['auth', 'role:Direction,Administrateur Système'])->group(function () {
+Route::middleware(['auth', 'role:Direction'])->group(function () {
     Route::post('/dga/collaborateur/{id}/valider', [CollaborateurController::class, 'validerCompte'])->name('dga.collaborateur.valider');
 });
 
@@ -53,7 +53,7 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
 });
 
-Route::middleware(['auth', 'role:Direction,Administrateur Système'])->group(function () {
+Route::middleware(['auth', 'role:Direction'])->group(function () {
     Route::get('/direction/comptes-a-valider', [DirectionController::class, 'index'])->name('direction.comptes.index');
     Route::post('/direction/comptes/{id}/valider', [DirectionController::class, 'valider'])->name('direction.comptes.valider');
 });
@@ -156,7 +156,7 @@ Route::middleware(['auth'])->group(function () {
         ->name('absences.validations.traiter');
 });
 
-Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:Administrateur Système'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/circuit-validation', [CircuitValidationController::class, 'index'])
         ->name('circuit-validation.index');
     Route::post('/circuit-validation', [CircuitValidationController::class, 'store'])

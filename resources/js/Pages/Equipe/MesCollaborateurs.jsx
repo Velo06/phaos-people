@@ -164,6 +164,7 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                                         <th className="py-3 px-4 font-bold">Situation du jour</th>
                                         <th className="py-3 px-4 font-bold">Solde congés</th>
                                         <th className="py-3 px-4 font-bold text-right">Demandes en cours</th>
+                                        <th className="py-3 px-4 font-bold">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -247,6 +248,14 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                                                         Aucune
                                                     </span>
                                                 )}
+                                            </td>
+                                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                                                <Link
+                                                    href={route('rh.collaborateurs.detail', c.id)}
+                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
+                                                >
+                                                    <span>Détail</span>
+                                                </Link>
                                             </td>
                                         </tr>
                                     ))}
