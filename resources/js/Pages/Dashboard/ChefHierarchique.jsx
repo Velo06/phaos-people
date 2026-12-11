@@ -1,5 +1,5 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Activity,
     AlertTriangle,
@@ -18,6 +18,7 @@ export default function ChefHierarchique({
     onboardingEquipeSummary = {},
     absenteismeEquipeSummary = {},
 }) {
+    const { peutValiderAbsences } = usePage().props;
     const {
         a_valider_count = 0,
         dernieres_demandes = [],
@@ -77,6 +78,7 @@ export default function ChefHierarchique({
                 {/* 3 Cartes KPI principales cliquables */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                     {/* Carte 1 : Demandes d'absence à valider */}
+                    {peutValiderAbsences && (
                     <Link
                         href={route('absences.validations.index')}
                         className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
@@ -120,6 +122,7 @@ export default function ChefHierarchique({
                             Ouvrir la file de validation →
                         </div>
                     </Link>
+                    )}
 
                     {/* Carte 2 : Suivi Onboarding de son équipe */}
                     <Link

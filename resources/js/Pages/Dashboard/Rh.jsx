@@ -1,5 +1,5 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Activity,
     AlertTriangle,
@@ -22,6 +22,8 @@ export default function Rh({
     dossiersSummary = {},
     comptesSummary = {},
 }) {
+    const { peutValiderAbsences } = usePage().props;
+
     const {
         a_valider_count = 0,
         dernieres_demandes = [],
@@ -86,6 +88,7 @@ export default function Rh({
                 {/* 5 Cartes KPI principales cliquables */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {/* 1. Demandes d'absence à valider */}
+                    {peutValiderAbsences && (
                     <Link
                         href={route('absences.validations.index')}
                         className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
@@ -129,6 +132,7 @@ export default function Rh({
                             Ouvrir la file de validation →
                         </div>
                     </Link>
+                    )}
 
                     {/* 2. Suivi Onboarding Global */}
                     <Link
