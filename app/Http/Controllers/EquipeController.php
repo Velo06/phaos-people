@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Personnel;
 use App\Models\DemandeAbsence;
+use App\Models\TypeAbsence;
+use App\Models\TypePermission;
 use Carbon\Carbon;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
@@ -133,116 +135,158 @@ class EquipeController extends Controller
      * Détail Taux d'Absentéisme de l'équipe (hors dashboard)
      */
     public function tauxAbsenteisme(Request $request)
-    {
-        $idChef = (int) auth()->user()->id_personnel;
-        $moisParam = $request->input('mois', Carbon::today()->format('Y-m'));
+{
+    $idChef = (int) auth()->user()->id_personnel;
+    $moisParam = $request->input('mois', Carbon::today()->format('Y-m'));
+    $typeAbsenceId = $request->input('type_absence_id');
+    $typePermissionId = $request->input('type_permission_id');
 
-        try {
-            $debutMois = Carbon::createFromFormat('Y-m', $moisParam)->startOfMonth();
-        } catch (\Exception $e) {
-            $debutMois = Carbon::today()->startOfMonth();
+    try {
+        $debutMois = Carbon::createFromFormat('Y-m', $moisParam)->startOfMonth();
+    } catch (\Exception $e) {
+        $debutMois = Carbon::today()->startOfMonth();
+    }
+    $finMois = $debutMois->copy()->endOfMonth();
+
+    // Référentiels pour les filtres
+    $typesAbsence = TypeAbsence::orderBy('libelle')->get(['id', 'code', 'libelle']);
+    $typesPermission = class_exists(TypePermission::class)
+        ? TypePermission::orderBy('libelle')->get(['id', 'code', 'libelle'])
+        : collect();
+
+    // Vérifier si le type sélectionné est bien "Permission"
+    $typeAbsenceSelectionne = $typeAbsenceId
+        ? $typesAbsence->firstWhere('id', (int) $typeAbsenceId)
+        : null;
+
+    $estPermission = $typeAbsenceSelectionne && (
+        strtoupper(trim((string) ($typeAbsenceSelectionne->code ?? ''))) === 'PERMISSION'
+        || str_contains(mb_strtolower((string) ($typeAbsenceSelectionne->libelle ?? '')), 'permission')
+    );
+
+    if (!$estPermission) {
+        $typePermissionId = null;
+    }
+
+    // Calcul des jours ouvrés du mois (Lun -> Ven)
+    $joursOuvresMois = 0;
+    $cursor = $debutMois->copy();
+    while ($cursor->lte($finMois)) {
+        if ($cursor->isWeekday()) {
+            $joursOuvresMois++;
         }
-        $finMois = $debutMois->copy()->endOfMonth();
+        $cursor->addDay();
+    }
 
-        // Calcul des jours ouvrés du mois (Lun -> Ven)
-        $joursOuvresMois = 0;
-        $cursor = $debutMois->copy();
-        while ($cursor->lte($finMois)) {
-            if ($cursor->isWeekday()) {
-                $joursOuvresMois++;
-            }
-            $cursor->addDay();
-        }
+    $subordonnes = Personnel::with(['posteActuel', 'departement'])
+        ->where('id_chef_hierarchique', $idChef)
+        ->orderBy('nom')
+        ->orderBy('prenom')
+        ->get();
 
-        $subordonnes = Personnel::with(['posteActuel', 'departement'])
-            ->where('id_chef_hierarchique', $idChef)
-            ->orderBy('nom')
-            ->orderBy('prenom')
-            ->get();
+    $subordonneIds = $subordonnes->pluck('id')->map(fn ($id) => (int) $id)->all();
 
-        $subordonneIds = $subordonnes->pluck('id')->map(fn ($id) => (int) $id)->all();
+    $absencesValidees = collect();
+    if (!empty($subordonneIds)) {
+        $queryAbsences = DemandeAbsence::with(['typeAbsence', 'typePermission'])
+            ->whereIn('id_personnel', $subordonneIds)
+            ->whereHas('statut', fn ($q) => $q->where('code', 'VALIDE'))
+            ->where('date_debut', '<=', $finMois->toDateString())
+            ->where(function ($q) use ($debutMois) {
+                $q->where('date_fin', '>=', $debutMois->toDateString())
+                  ->orWhere(fn ($sub) => $sub->whereNull('date_fin')->where('date_debut', '>=', $debutMois->toDateString()));
+            });
 
-        $absencesValidees = !empty($subordonneIds)
-            ? DemandeAbsence::with(['typeAbsence'])
-                ->whereIn('id_personnel', $subordonneIds)
-                ->whereHas('statut', fn ($q) => $q->where('code', 'VALIDE'))
-                ->where('date_debut', '<=', $finMois->toDateString())
-                ->where(function ($q) use ($debutMois) {
-                    $q->where('date_fin', '>=', $debutMois->toDateString())
-                      ->orWhere(fn ($sub) => $sub->whereNull('date_fin')->where('date_debut', '>=', $debutMois->toDateString()));
-                })
-                ->get()
-            : collect();
-
-        // Regroupement par type d'absence et par collaborateur
-        $parType = [];
-        $joursParCollaborateur = [];
-
-        foreach ($absencesValidees as $abs) {
-            $d1 = Carbon::parse($abs->date_debut)->startOfDay()->max($debutMois);
-            $d2 = Carbon::parse($abs->date_fin ?? $abs->date_debut)->startOfDay()->min($finMois);
-
-            $jours = 0;
-            $c = $d1->copy();
-            while ($c->lte($d2)) {
-                if ($c->isWeekday()) {
-                    $jours++;
-                }
-                $c->addDay();
-            }
-
-            if ($jours <= 0) {
-                continue;
-            }
-
-            $pid = (int) $abs->id_personnel;
-            $joursParCollaborateur[$pid] = ($joursParCollaborateur[$pid] ?? 0) + $jours;
-
-            $libelleType = $abs->typeAbsence?->libelle ?? 'Autre';
-            $parType[$libelleType] = ($parType[$libelleType] ?? 0) + $jours;
+        if (!empty($typeAbsenceId)) {
+            $queryAbsences->where('id_type_absence', (int) $typeAbsenceId);
         }
 
-        $detailsCollaborateurs = $subordonnes->map(function ($p) use ($joursParCollaborateur, $joursOuvresMois) {
-            $joursAbs = (float) ($joursParCollaborateur[(int) $p->id] ?? 0);
-            $tauxIndividuel = $joursOuvresMois > 0
-                ? round(($joursAbs / $joursOuvresMois) * 100, 1)
-                : 0.0;
+        if (!empty($typePermissionId)) {
+            $queryAbsences->where('id_type_permission', (int) $typePermissionId);
+        }
 
-            return [
-                'id' => $p->id,
-                'matricule' => $p->matricule ?? null,
-                'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
-                'poste' => $p->posteActuel?->libelle ?? $p->posteActuel?->nom ?? '—',
-                'service' => $p->departement?->libelle ?? $p->departement?->nom ?? '—',
-                'jours_absence' => $joursAbs,
-                'jours_ouvrables' => $joursOuvresMois,
-                'taux_absenteisme' => $tauxIndividuel,
-            ];
-        })->sortByDesc('taux_absenteisme')->values();
+        $absencesValidees = $queryAbsences->get();
+    }
 
-        $totalJoursAbsence = $detailsCollaborateurs->sum('jours_absence');
-        $totalJoursOuvrables = $joursOuvresMois * $subordonnes->count();
-        $tauxGlobal = $totalJoursOuvrables > 0
-            ? round(($totalJoursAbsence / $totalJoursOuvrables) * 100, 1)
+    // Regroupement par type d'absence et par collaborateur
+    $parType = [];
+    $joursParCollaborateur = [];
+
+    foreach ($absencesValidees as $abs) {
+        $d1 = Carbon::parse($abs->date_debut)->startOfDay()->max($debutMois);
+        $d2 = Carbon::parse($abs->date_fin ?? $abs->date_debut)->startOfDay()->min($finMois);
+
+        $jours = 0;
+        $c = $d1->copy();
+        while ($c->lte($d2)) {
+            if ($c->isWeekday()) {
+                $jours++;
+            }
+            $c->addDay();
+        }
+
+        if ($jours <= 0) {
+            continue;
+        }
+
+        $pid = (int) $abs->id_personnel;
+        $joursParCollaborateur[$pid] = ($joursParCollaborateur[$pid] ?? 0) + $jours;
+
+        $libelleType = $abs->typeAbsence?->libelle ?? 'Autre';
+        if ($estPermission && $abs->typePermission?->libelle) {
+            $libelleType .= ' (' . $abs->typePermission->libelle . ')';
+        }
+        $parType[$libelleType] = ($parType[$libelleType] ?? 0) + $jours;
+    }
+
+    $detailsCollaborateurs = $subordonnes->map(function ($p) use ($joursParCollaborateur, $joursOuvresMois) {
+        $joursAbs = (float) ($joursParCollaborateur[(int) $p->id] ?? 0);
+        $tauxIndividuel = $joursOuvresMois > 0
+            ? round(($joursAbs / $joursOuvresMois) * 100, 1)
             : 0.0;
 
-        $repartitionTypes = collect($parType)->map(fn ($jours, $type) => [
-            'type' => $type,
-            'jours' => $jours,
-        ])->values()->all();
+        return [
+            'id' => $p->id,
+            'matricule' => $p->matricule ?? null,
+            'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
+            'poste' => $p->posteActuel?->libelle ?? $p->posteActuel?->nom ?? '—',
+            'service' => $p->departement?->libelle ?? $p->departement?->nom ?? '—',
+            'jours_absence' => $joursAbs,
+            'jours_ouvrables' => $joursOuvresMois,
+            'taux_absenteisme' => $tauxIndividuel,
+        ];
+    })->sortByDesc('taux_absenteisme')->values();
 
-        return Inertia::render('Equipe/TauxAbsenteisme', [
-            'moisSelectionne' => $debutMois->format('Y-m'),
-            'moisLibelle' => $debutMois->translatedFormat('F Y'),
-            'synthese' => [
-                'taux_global' => $tauxGlobal,
-                'total_jours_absence' => $totalJoursAbsence,
-                'total_jours_ouvrables' => $totalJoursOuvrables,
-                'jours_ouvres_mois' => $joursOuvresMois,
-                'effectif' => $subordonnes->count(),
-            ],
-            'repartitionTypes' => $repartitionTypes,
-            'collaborateurs' => $detailsCollaborateurs,
-        ]);
-    }
+    $totalJoursAbsence = $detailsCollaborateurs->sum('jours_absence');
+    $totalJoursOuvrables = $joursOuvresMois * $subordonnes->count();
+    $tauxGlobal = $totalJoursOuvrables > 0
+        ? round(($totalJoursAbsence / $totalJoursOuvrables) * 100, 1)
+        : 0.0;
+
+    $repartitionTypes = collect($parType)->map(fn ($jours, $type) => [
+        'type' => $type,
+        'jours' => $jours,
+    ])->values()->all();
+
+    return Inertia::render('Equipe/TauxAbsenteisme', [
+        'moisSelectionne' => $debutMois->format('Y-m'),
+        'moisLibelle' => $debutMois->translatedFormat('F Y'),
+        'filtres' => [
+            'mois' => $debutMois->format('Y-m'),
+            'type_absence_id' => $typeAbsenceId ? (string) $typeAbsenceId : '',
+            'type_permission_id' => $typePermissionId ? (string) $typePermissionId : '',
+        ],
+        'typesAbsence' => $typesAbsence,
+        'typesPermission' => $typesPermission,
+        'synthese' => [
+            'taux_global' => $tauxGlobal,
+            'total_jours_absence' => $totalJoursAbsence,
+            'total_jours_ouvrables' => $totalJoursOuvrables,
+            'jours_ouvres_mois' => $joursOuvresMois,
+            'effectif' => $subordonnes->count(),
+        ],
+        'repartitionTypes' => $repartitionTypes,
+        'collaborateurs' => $detailsCollaborateurs,
+    ]);
+}
 }

@@ -1,22 +1,86 @@
 import React from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Calendar } from 'lucide-react';
+import { ArrowLeft, Calendar, Filter, RotateCcw } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
 export default function TauxAbsenteisme({
     moisSelectionne = '',
     moisLibelle = '',
+    filtres = {},
+    typesAbsence = [],
+    typesPermission = [],
     synthese = {},
     repartitionTypes = [],
     collaborateurs = [],
 }) {
-    const changerMois = (nouveauMois) => {
-        if (!nouveauMois) return;
+    const moisCourant = new Date().toISOString().slice(0, 7);
+
+    const selectedTypeAbsence = typesAbsence.find(
+        (t) => String(t.id) === String(filtres.type_absence_id || '')
+    );
+
+    const isPermissionSelected = Boolean(
+        selectedTypeAbsence &&
+            (String(selectedTypeAbsence.code || '').toUpperCase() === 'PERMISSION' ||
+                String(selectedTypeAbsence.libelle || '')
+                    .toLowerCase()
+                    .includes('permission'))
+    );
+
+    const aDesFiltresActifs = Boolean(
+        (moisSelectionne && moisSelectionne !== moisCourant) ||
+            filtres.type_absence_id ||
+            filtres.type_permission_id
+    );
+
+    const appliquerFiltres = (nouveauxFiltres) => {
         router.get(
             route('equipe.absenteisme'),
-            { mois: nouveauMois },
-            { preserveScroll: true }
+            {
+                mois: nouveauxFiltres.mois ?? moisSelectionne,
+                type_absence_id: nouveauxFiltres.type_absence_id ?? filtres.type_absence_id ?? '',
+                type_permission_id:
+                    nouveauxFiltres.type_permission_id ?? filtres.type_permission_id ?? '',
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            }
+        );
+    };
+
+    const handleChangeTypeAbsence = (nouvelId) => {
+        const typeTrouve = typesAbsence.find((t) => String(t.id) === String(nouvelId));
+        const estPerm = Boolean(
+            typeTrouve &&
+                (String(typeTrouve.code || '').toUpperCase() === 'PERMISSION' ||
+                    String(typeTrouve.libelle || '')
+                        .toLowerCase()
+                        .includes('permission'))
+        );
+
+        appliquerFiltres({
+            mois: moisSelectionne,
+            type_absence_id: nouvelId,
+            type_permission_id: estPerm ? filtres.type_permission_id : '',
+        });
+    };
+
+    const reinitialiserFiltres = () => {
+        router.get(
+            route('equipe.absenteisme'),
+            {
+                mois: moisCourant,
+                type_absence_id: '',
+                type_permission_id: '',
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            }
         );
     };
 
@@ -42,15 +106,88 @@ export default function TauxAbsenteisme({
                             Période analysée : {moisLibelle} ({synthese.jours_ouvres_mois ?? 0} jours ouvrés)
                         </p>
                     </div>
+                </div>
 
-                    <div className="flex items-center gap-2">
-                        <Calendar size={15} className="text-slate-500" />
-                        <input
-                            type="month"
-                            className="phaos-input text-xs w-44"
-                            value={moisSelectionne}
-                            onChange={(e) => changerMois(e.target.value)}
-                        />
+                {/* Barre de filtres */}
+                <div className="phaos-card space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs font-bold text-phaos-navy uppercase tracking-wider">
+                            <Filter size={14} className="text-orange-600" />
+                            <span>Filtres d'analyse</span>
+                        </div>
+
+                        {aDesFiltresActifs && (
+                            <button
+                                type="button"
+                                onClick={reinitialiserFiltres}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold transition-colors"
+                            >
+                                <RotateCcw size={13} />
+                                <span>Réinitialiser les filtres</span>
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {/* Mois */}
+                        <div>
+                            <label className="phaos-label">Période (Mois)</label>
+                            <div className="relative flex items-center">
+                                <Calendar size={14} className="text-slate-400 mr-2 shrink-0" />
+                                <input
+                                    type="month"
+                                    className="phaos-input text-xs"
+                                    value={moisSelectionne}
+                                    onChange={(e) => {
+                                        if (e.target.value) {
+                                            appliquerFiltres({ mois: e.target.value });
+                                        }
+                                    }}
+                                />
+                            </div>
+                        </div>
+
+                        {/* Type d'absence */}
+                        <div>
+                            <label className="phaos-label">Type d'absence</label>
+                            <select
+                                className="phaos-input text-xs"
+                                value={filtres.type_absence_id || ''}
+                                onChange={(e) => handleChangeTypeAbsence(e.target.value)}
+                            >
+                                <option value="">Tous les types d'absence</option>
+                                {typesAbsence.map((ta) => (
+                                    <option key={ta.id} value={ta.id}>
+                                        {ta.libelle}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Sous-filtre conditionnel : Type de permission */}
+                        {isPermissionSelected && (
+                            <div>
+                                <label className="phaos-label text-orange-700">
+                                    Type de permission
+                                </label>
+                                <select
+                                    className="phaos-input text-xs border-orange-300 bg-orange-50/40"
+                                    value={filtres.type_permission_id || ''}
+                                    onChange={(e) =>
+                                        appliquerFiltres({
+                                            type_permission_id: e.target.value,
+                                        })
+                                    }
+                                >
+                                    <option value="">Toutes les permissions</option>
+                                    {typesPermission.map((tp) => (
+                                        <option key={tp.id} value={tp.id}>
+                                            {tp.libelle}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -93,7 +230,7 @@ export default function TauxAbsenteisme({
                         {repartitionTypes.map((item, idx) => (
                             <span
                                 key={idx}
-                                className="px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-orange-600 font-semibold"
+                                className="px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-700 font-semibold"
                             >
                                 {item.type} : <strong>{item.jours} j</strong>
                             </span>
