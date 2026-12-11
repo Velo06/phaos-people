@@ -581,6 +581,7 @@ class DashboardController extends Controller
 
         // 5. VALIDATION DES COMPTES COLLABORATEURS (comptes inactifs / en attente)
         $comptesEnAttente = $this->compterComptesEnAttente();
+        $peutValiderAbsences = !empty($etapesRhIds);
 
         return Inertia::render('Dashboard/Rh', [
             'rh' => [
@@ -589,15 +590,18 @@ class DashboardController extends Controller
                 'effectif_total' => $nbTotal,
             ],
             'validationsSummary' => [
-                'a_valider_count' => $demandesAValider->count(),
-                'dernieres_demandes' => $demandesAValider->take(4)->map(fn ($d) => [
-                    'id' => $d->id,
-                    'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
-                    'type_absence' => $d->typeAbsence?->libelle,
-                    'date_debut' => $d->date_debut,
-                    'date_fin' => $d->date_fin ?? $d->date_debut,
-                    'hors_delai' => (bool) $d->hors_delai,
-                ])->all(),
+                'peut_valider_absences' => $peutValiderAbsences,
+                'a_valider_count' => $peutValiderAbsences ? $demandesAValider->count() : 0,
+                'dernieres_demandes' => $peutValiderAbsences
+                    ? $demandesAValider->take(4)->map(fn ($d) => [
+                        'id' => $d->id,
+                        'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
+                        'type_absence' => $d->typeAbsence?->libelle,
+                        'date_debut' => $d->date_debut,
+                        'date_fin' => $d->date_fin ?? $d->date_debut,
+                        'hors_delai' => (bool) $d->hors_delai,
+                    ])->all()
+                    : [],
             ],
             'onboardingSummary' => [
                 'taux_moyen' => $tauxMoyenOnboarding,
@@ -623,56 +627,40 @@ class DashboardController extends Controller
     }
 
     private function compterComptesEnAttente(): array
-    {
-        $tableUtilisateurs = (new \App\Models\Utilisateur())->getTable();
-        $colonnes = Schema::getColumnListing($tableUtilisateurs);
+{
+    $tableUtilisateurs = (new \App\Models\Utilisateur())->getTable();
+    $colonnes = Schema::getColumnListing($tableUtilisateurs);
 
-        if (in_array('est_valide', $colonnes, true)) {
-            $enAttente = \App\Models\Utilisateur::with('personnel')
-                ->where('est_valide', false)
-                ->orderByDesc('id')
-                ->get();
-            $validesCount = \App\Models\Utilisateur::where('est_valide', true)->count();
-        } elseif (in_array('est_actif', $colonnes, true)) {
-            $enAttente = \App\Models\Utilisateur::with('personnel')
-                ->where('est_actif', false)
-                ->orderByDesc('id')
-                ->get();
-            $validesCount = \App\Models\Utilisateur::where('est_actif', true)->count();
-        } elseif (in_array('statut', $colonnes, true)) {
-            $enAttente = \App\Models\Utilisateur::with('personnel')
-                ->whereIn('statut', ['EN_ATTENTE', 'INACTIF', 'A_VALIDER'])
-                ->orderByDesc('id')
-                ->get();
-            $validesCount = \App\Models\Utilisateur::whereIn('statut', ['VALIDE', 'ACTIF'])->count();
-        } else {
-            // Fallback : collaborateurs sans compte utilisateur vs avec compte utilisateur
-            $sansCompte = Personnel::doesntHave('utilisateur')->orderBy('nom')->get();
-            $validesCount = Personnel::has('utilisateur')->count();
+    if (in_array('date_validation', $colonnes, true)) {
+        $enAttente = \App\Models\Utilisateur::with('personnel')
+            ->whereNull('date_validation')
+            ->orderByDesc('id')
+            ->get();
 
-            return [
-                'en_attente_count' => $sansCompte->count(),
-                'valides_count' => $validesCount,
-                'total_count' => $sansCompte->count() + $validesCount,
-                'derniers_comptes' => $sansCompte->take(4)->map(fn ($p) => [
-                    'id' => $p->id,
-                    'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
-                    'identifiant' => $p->email_pro ?? $p->matricule ?? 'Compte non créé',
-                ])->all(),
-            ];
-        }
+        $validesCount = \App\Models\Utilisateur::whereNotNull('date_validation')->count();
+    } elseif (in_array('est_valide', $colonnes, true)) {
+        $enAttente = \App\Models\Utilisateur::with('personnel')
+            ->where('est_valide', false)
+            ->orderByDesc('id')
+            ->get();
 
-        return [
-            'en_attente_count' => $enAttente->count(),
-            'valides_count' => $validesCount,
-            'total_count' => $enAttente->count() + $validesCount,
-            'derniers_comptes' => $enAttente->take(4)->map(fn ($u) => [
-                'id' => $u->id,
-                'nom_complet' => $u->personnel
-                    ? trim(($u->personnel->prenom ?? '') . ' ' . ($u->personnel->nom ?? ''))
-                    : $u->login,
-                'identifiant' => $u->login,
-            ])->all(),
-        ];
+        $validesCount = \App\Models\Utilisateur::where('est_valide', true)->count();
+    } else {
+        $enAttente = collect();
+        $validesCount = \App\Models\Utilisateur::count();
     }
+
+    return [
+        'en_attente_count' => $enAttente->count(),
+        'valides_count' => $validesCount,
+        'total_count' => $enAttente->count() + $validesCount,
+        'derniers_comptes' => $enAttente->take(4)->map(fn ($u) => [
+            'id' => $u->id,
+            'nom_complet' => $u->personnel
+                ? trim(($u->personnel->prenom ?? '') . ' ' . ($u->personnel->nom ?? ''))
+                : ($u->login ?? "Compte #{$u->id}"),
+            'identifiant' => $u->login ?? ($u->personnel?->email_pro ?? $u->personnel?->email ?? '—'),
+        ])->all(),
+    ];
+}
 }

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     CalendarOff,
     CheckCircle2,
@@ -15,6 +15,7 @@ import '@/../css/collaborateur.css';
 export default function MesCollaborateurs({ collaborateurs = [] }) {
     const [recherche, setRecherche] = useState('');
     const [filtrePresence, setFiltrePresence] = useState('tous'); // 'tous' | 'presents' | 'absents'
+    const { peutValiderAbsences } = usePage().props;
 
     const stats = useMemo(() => {
         const total = collaborateurs.length;
@@ -60,13 +61,15 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                         </p>
                     </div>
 
-                    <Link
-                        href={route('absences.validations.index')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
-                    >
-                        <Clock size={14} />
-                        <span>Accéder aux validations</span>
-                    </Link>
+                    {peutValiderAbsences && (
+                        <Link
+                            href={route('absences.validations.index')}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
+                        >
+                            <Clock size={14} />
+                            <span>Accéder aux validations</span>
+                        </Link>
+                    )}
                 </div>
 
                 {/* Cartes récapitulatives */}

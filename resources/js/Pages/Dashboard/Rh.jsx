@@ -74,15 +74,17 @@ export default function Rh({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                            href={route('absences.validations.index')}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold"
-                        >
-                            <CheckSquare size={14} />
-                            <span>Validations absences ({a_valider_count})</span>
-                        </Link>
-                    </div>
+                    {peutValiderAbsences && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                                href={route('absences.validations.index')}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold"
+                            >
+                                <CheckSquare size={14} />
+                                <span>Validations absences ({a_valider_count})</span>
+                            </Link>
+                        </div>
+                    )}
                 </div>
 
                 {/* 5 Cartes KPI principales cliquables */}

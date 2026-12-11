@@ -136,7 +136,7 @@ export default function ValidationsAbsences({ demandes = [], filtre = 'a_traiter
                         <span className="font-bold text-phaos-navy uppercase mr-2">Circuit actif :</span>
                         {circuitComplet.map((etape, idx) => (
                             <React.Fragment key={etape.id}>
-                                <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-orange-600 font-semibold">
+                                <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-slate-600 font-semibold">
                                     {etape.ordre}. {etape.libelle}
                                 </span>
                                 {idx < circuitComplet.length - 1 && (
