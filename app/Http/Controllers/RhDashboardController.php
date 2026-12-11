@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\DemandeAbsence;
 use App\Models\TypeAbsence;
 use App\Models\TypePermission;
+use App\Models\TypeDocument;
 use App\Models\Personnel;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\DB;
 
 class RhDashboardController extends Controller
 {
@@ -182,71 +184,51 @@ class RhDashboardController extends Controller
      * 3. Détail Complétude des Dossiers RH (hors dashboard)
      */
     public function completudeDossiers()
-    {
-        $personnels = Personnel::with(['posteActuel', 'departement'])
-            ->orderBy('nom')
-            ->orderBy('prenom')
-            ->get();
+{
+    $personnels = Personnel::with(['posteActuel', 'departement'])
+        ->orderBy('nom')
+        ->orderBy('prenom')
+        ->get();
 
-        $criteres = [
-            ['champ' => 'telephone', 'label' => 'Téléphone'],
-            ['champ' => 'email_pro', 'label' => 'E-mail professionnel'],
-            ['champ' => 'email', 'label' => 'E-mail personnel'],
-            ['champ' => 'adresse', 'label' => 'Adresse postale'],
-            ['champ' => 'date_naissance', 'label' => 'Date de naissance'],
-            ['champ' => 'cin', 'label' => 'CIN / Passeport'],
-            ['champ' => 'numero_cnaps', 'label' => 'Numéro CNaPS'],
-            ['champ' => 'rib', 'label' => 'RIB'],
-            ['champ' => 'contact_urgence_nom', 'label' => 'Contact d’urgence'],
-        ];
+    $ids = $personnels->pluck('id')->map(fn ($id) => (int) $id)->all();
 
-        $colonnesTable = Schema::getColumnListing((new Personnel())->getTable());
-        $criteresActifs = collect($criteres)
-            ->filter(fn ($c) => in_array($c['champ'], $colonnesTable, true))
-            ->values()
-            ->all();
-
-        $dossiers = $personnels->map(function ($p) use ($criteresActifs) {
-            $items = [];
-            foreach ($criteresActifs as $c) {
-                $val = $p->{$c['champ']};
-                $items[] = [
-                    'label' => $c['label'],
-                    'complet' => !empty(trim((string) $val)),
-                ];
-            }
-
-            if (empty($items)) {
-                $items = [
-                    ['label' => 'Identité & état civil', 'complet' => !empty($p->nom) && !empty($p->prenom)],
-                    ['label' => 'Affectation poste', 'complet' => !empty($p->id_poste)],
-                    ['label' => 'Rattachement hiérarchique', 'complet' => !empty($p->id_chef_hierarchique)],
-                ];
-            }
-
-            $total = count($items);
-            $completes = collect($items)->where('complet', true)->count();
-            $manquants = collect($items)->where('complet', false)->pluck('label')->values()->all();
-            $pourcentage = $total > 0 ? (int) round(($completes / $total) * 100) : 100;
-
-            return [
-                'id' => $p->id,
-                'matricule' => $p->matricule ?? null,
-                'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
-                'poste' => $p->posteActuel?->libelle ?? $p->posteActuel?->nom ?? '—',
-                'service' => $p->departement?->libelle ?? $p->departement?->nom ?? '—',
-                'pourcentage' => $pourcentage,
-                'completes' => $completes,
-                'total' => $total,
-                'est_complet' => $pourcentage === 100,
-                'manquants' => $manquants,
-            ];
-        })->sortBy('pourcentage')->values();
-
-        return Inertia::render('RH/CompletudeDossiers', [
-            'dossiers' => $dossiers,
-        ]);
+    $queryTypesDoc = TypeDocument::query();
+    $colonnesTypeDoc = Schema::getColumnListing((new TypeDocument())->getTable());
+    if (in_array('est_obligatoire', $colonnesTypeDoc, true)) {
+        $queryTypesDoc->where('est_obligatoire', true);
+    } elseif (in_array('obligatoire', $colonnesTypeDoc, true)) {
+        $queryTypesDoc->where('obligatoire', true);
     }
+    $typesDocumentsRequis = $queryTypesDoc->orderBy('libelle')->get();
+
+    $tableDocs = Schema::hasTable('document_collaborateur') ? 'document_collaborateur' : 'documents';
+    $documentsParPersonnel = !empty($ids)
+        ? DB::table($tableDocs)->whereIn('id_personnel', $ids)->get()->groupBy('id_personnel')
+        : collect();
+
+    $dossiers = $personnels->map(function ($p) use ($typesDocumentsRequis, $documentsParPersonnel) {
+        $stats = DashboardController::calculerCompletudeDossier($p, $typesDocumentsRequis, $documentsParPersonnel);
+
+        return [
+            'id' => $p->id,
+            'matricule' => $p->matricule ?? null,
+            'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
+            'poste' => $p->posteActuel?->libelle ?? $p->posteActuel?->nom ?? '—',
+            'service' => $p->departement?->libelle ?? $p->departement?->nom ?? '—',
+            'pourcentage' => $stats['pourcentage'],
+            'completes' => $stats['completes'],
+            'total' => $stats['total'],
+            'est_complet' => $stats['est_complet'],
+            'manquants_collaborateur' => $stats['manquants_collaborateur'],
+            'manquants_entreprise' => $stats['manquants_entreprise'],
+            'manquants' => $stats['manquants'],
+        ];
+    })->sortBy('pourcentage')->values();
+
+    return Inertia::render('RH/CompletudeDossiers', [
+        'dossiers' => $dossiers,
+    ]);
+}
 
     private function evaluerEtapesOnboarding(Personnel $personnel): array
     {

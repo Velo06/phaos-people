@@ -9,6 +9,8 @@ use App\Models\SoldeConge;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
+use App\Models\TypeDocument;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -282,55 +284,100 @@ class DashboardController extends Controller
             ->count();
     }
 
-    private function calculerCompletudeDossier(Personnel $personnel): array
-    {
-        // Liste des champs / pièces attendus (seuls ceux existants sur le modèle/table sont évalués)
-        $criteres = [
-            ['champ' => 'telephone', 'label' => 'Numéro de téléphone'],
-            ['champ' => 'email', 'label' => 'Adresse e-mail'],
-            ['champ' => 'adresse', 'label' => 'Adresse postale'],
-            ['champ' => 'date_naissance', 'label' => 'Date de naissance'],
-            ['champ' => 'cin', 'label' => 'Numéro CIN / Passeport'],
-            ['champ' => 'numero_cnaps', 'label' => 'Numéro CNaPS'],
-            ['champ' => 'rib', 'label' => 'Coordonnées bancaires (RIB)'],
-            ['champ' => 'contact_urgence_nom', 'label' => 'Contact d’urgence'],
-        ];
+/**
+ * Calcule la complétude documentaire d'un collaborateur selon les pièces requises
+ * (origine Collaborateur et origine Entreprise).
+ */
+public static function calculerCompletudeDossier($personnel, $typesDocumentsRequis = null, $documentsDeposesParPersonnel = null): array
+{
+    // 1. Chargement des types de documents obligatoires (si non déjà préchargés)
+    if ($typesDocumentsRequis === null) {
+        $queryTypes = TypeDocument::query();
+        $colonnesTypeDoc = Schema::getColumnListing((new TypeDocument())->getTable());
 
-        $colonnesTable = Schema::getColumnListing($personnel->getTable());
-        $itemsEvalues = [];
-
-        foreach ($criteres as $c) {
-            if (in_array($c['champ'], $colonnesTable, true)) {
-                $val = $personnel->{$c['champ']};
-                $itemsEvalues[] = [
-                    'label' => $c['label'],
-                    'complet' => !empty(trim((string) $val)),
-                ];
-            }
+        if (in_array('est_obligatoire', $colonnesTypeDoc, true)) {
+            $queryTypes->where('est_obligatoire', true);
+        } elseif (in_array('obligatoire', $colonnesTypeDoc, true)) {
+            $queryTypes->where('obligatoire', true);
         }
 
-        // Fallback si la table utilise d'autres noms de colonnes
-        if (empty($itemsEvalues)) {
-            $itemsEvalues = [
-                ['label' => 'Identité & état civil', 'complet' => !empty($personnel->nom) && !empty($personnel->prenom)],
-                ['label' => 'Affectation poste', 'complet' => !empty($personnel->id_poste)],
-                ['label' => 'Rattachement hiérarchique', 'complet' => !empty($personnel->id_chef_hierarchique)],
-            ];
-        }
-
-        $total = count($itemsEvalues);
-        $completes = collect($itemsEvalues)->where('complet', true)->count();
-        $manquants = collect($itemsEvalues)->where('complet', false)->pluck('label')->values()->all();
-        $pourcentage = $total > 0 ? (int) round(($completes / $total) * 100) : 100;
-
-        return [
-            'pourcentage' => $pourcentage,
-            'completes' => $completes,
-            'total' => $total,
-            'manquants' => $manquants,
-            'est_complet' => $pourcentage === 100,
-        ];
+        $typesDocumentsRequis = $queryTypes->orderBy('libelle')->get();
     }
+
+    // 2. Documents déjà déposés pour ce collaborateur
+    // Adaptez le nom de la table/relation si besoin (ex. document_collaborateur / documents)
+    if ($documentsDeposesParPersonnel !== null) {
+        $docsCollab = $documentsDeposesParPersonnel->get((int) $personnel->id, collect());
+    } else {
+        $tableDocs = Schema::hasTable('document_collaborateur') ? 'document_collaborateur' : 'documents';
+        $docsCollab = DB::table($tableDocs)
+            ->where('id_personnel', (int) $personnel->id)
+            ->get();
+    }
+
+    // Index des id_type_document ayant au moins un fichier valide/déposé
+    $typesDeposesIds = $docsCollab
+        ->filter(function ($doc) {
+            // Vérifie qu'un fichier existe et qu'il n'est pas rejeté (si colonne statut présente)
+            $aFichier = !empty($doc->chemin_fichier ?? $doc->fichier ?? $doc->path ?? true);
+            $statut = strtoupper((string) ($doc->statut ?? ''));
+            return $aFichier && !in_array($statut, ['REJETE', 'REFUSE'], true);
+        })
+        ->pluck('id_type_document')
+        ->map(fn ($id) => (int) $id)
+        ->unique()
+        ->all();
+
+    $itemsCollaborateur = [];
+    $itemsEntreprise = [];
+
+    foreach ($typesDocumentsRequis as $td) {
+        $estFourni = in_array((int) $td->id, $typesDeposesIds, true);
+        $origineRaw = strtoupper(trim((string) ($td->origine ?? $td->source ?? 'COLLABORATEUR')));
+        $estEntreprise = in_array($origineRaw, ['ENTREPRISE', 'RH', 'EMPLOYEUR', 'SOCIETE'], true);
+
+        $item = [
+            'id' => (int) $td->id,
+            'label' => $td->libelle ?? $td->nom ?? "Document #{$td->id}",
+            'origine' => $estEntreprise ? 'ENTREPRISE' : 'COLLABORATEUR',
+            'complet' => $estFourni,
+        ];
+
+        if ($estEntreprise) {
+            $itemsEntreprise[] = $item;
+        } else {
+            $itemsCollaborateur[] = $item;
+        }
+    }
+
+    $tousItems = array_merge($itemsCollaborateur, $itemsEntreprise);
+    $total = count($tousItems);
+    $completes = collect($tousItems)->where('complet', true)->count();
+
+    $manquantsCollaborateur = collect($itemsCollaborateur)
+        ->where('complet', false)
+        ->pluck('label')
+        ->values()
+        ->all();
+
+    $manquantsEntreprise = collect($itemsEntreprise)
+        ->where('complet', false)
+        ->pluck('label')
+        ->values()
+        ->all();
+
+    $pourcentage = $total > 0 ? (int) round(($completes / $total) * 100) : 100;
+
+    return [
+        'pourcentage' => $pourcentage,
+        'completes' => $completes,
+        'total' => $total,
+        'est_complet' => $total === 0 || $completes === $total,
+        'manquants_collaborateur' => $manquantsCollaborateur,
+        'manquants_entreprise' => $manquantsEntreprise,
+        'manquants' => array_merge($manquantsCollaborateur, $manquantsEntreprise),
+    ];
+}
 
     private function calculerEtatOnboarding(Personnel $personnel): array
     {
@@ -574,7 +621,25 @@ class DashboardController extends Controller
         $statsAbsenteisme = $this->calculerStatsAbsenteismeEquipe($tousIds, $debutMois, $finMois);
 
         // 4. COMPLÉTUDE DES DOSSIERS RH
-        $completudes = $tousCollaborateurs->map(fn ($p) => $this->calculerCompletudeDossier($p));
+        $queryTypesDoc = TypeDocument::query();
+        $colonnesTypeDoc = Schema::getColumnListing((new TypeDocument())->getTable());
+        if (in_array('est_obligatoire', $colonnesTypeDoc, true)) {
+            $queryTypesDoc->where('est_obligatoire', true);
+        } elseif (in_array('obligatoire', $colonnesTypeDoc, true)) {
+            $queryTypesDoc->where('obligatoire', true);
+        }
+        $typesDocumentsRequis = $queryTypesDoc->orderBy('libelle')->get();
+
+        $tableDocs = Schema::hasTable('document_collaborateur') ? 'document_collaborateur' : 'documents';
+        $documentsParPersonnel = DB::table($tableDocs)
+            ->whereIn('id_personnel', $tousIds)
+            ->get()
+            ->groupBy('id_personnel');
+
+        $completudes = $tousCollaborateurs->map(
+            fn ($p) => $this->calculerCompletudeDossier($p, $typesDocumentsRequis, $documentsParPersonnel)
+        );
+
         $dossiersComplets = $completudes->where('est_complet', true)->count();
         $dossiersIncomplets = $completudes->where('est_complet', false)->count();
         $tauxMoyenDossiers = $nbTotal > 0 ? (int) round($completudes->avg('pourcentage')) : 100;
@@ -663,4 +728,5 @@ class DashboardController extends Controller
         ])->all(),
     ];
 }
+
 }

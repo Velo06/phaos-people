@@ -490,17 +490,17 @@ export default function CreationCollaborateur({
                                         type={showPassword ? 'text' : 'password'}
                                         className="phaos-input pr-10"
                                         value={data.mdp}
-                                        onChange={(e) => setData('mdp', e.target.value)}
+                                        // onChange={(e) => setData('mdp', e.target.value)}
                                         required
                                     />
-                                    <button
+                                    {/* <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
                                         className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-indigo-600"
                                         aria-label={showPassword ? 'Masquer' : 'Afficher'}
                                     >
                                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                                    </button>
+                                    </button> */}
                                 </div>
                             </div>
                             <div>
