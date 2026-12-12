@@ -246,4 +246,9 @@ Route::middleware(['auth'])->group(function () {
         ->name('rh.collaborateurs.update.qualifications');
 });
 
+Route::middleware(['auth'])->group(function () {
+    Route::get('/onboarding/supports/{supportId}/telecharger', [OnboardingController::class, 'telechargerSupport'])
+    ->name('onboarding.support.telecharger');
+});
+
 require __DIR__.'/auth.php';

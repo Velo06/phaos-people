@@ -9,6 +9,7 @@ import {
     HelpCircle,
     Lock,
     RotateCcw,
+    Download
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
@@ -251,22 +252,46 @@ export default function OnboardingIndex({ parcours = [], etapeActiveId, progress
 
                                                 {point.supports.length > 0 && (
                                                     <div className="flex flex-wrap gap-2 pt-1">
-                                                        {point.supports.map((sup, sIdx) => (
-                                                            <a
-                                                                key={sup.id}
-                                                                href={
-                                                                    sup.support.startsWith('http')
-                                                                        ? sup.support
-                                                                        : `/storage/${sup.support.replace(/^\/+/, '')}`
-                                                                }
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-orange-600 hover:bg-sky-50"
-                                                            >
-                                                                <ExternalLink size={13} />
-                                                                <span>Support {sIdx + 1}</span>
-                                                            </a>
-                                                        ))}
+                                                        {point.supports.map((sup, sIdx) => {
+                                                            const hrefDirect = sup.support.startsWith('http')
+                                                                ? sup.support
+                                                                : `/storage/${sup.support.replace(/^\/?storage\/?/, '')}`;
+
+                                                            return (
+                                                                <div key={sup.id} className="inline-flex items-center gap-1.5">
+                                                                    {sup.est_url ? (
+                                                                        <a
+                                                                            href={hrefDirect}
+                                                                            target="_blank"
+                                                                            rel="noreferrer"
+                                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-orange-600 hover:bg-orange-50"
+                                                                        >
+                                                                            <ExternalLink size={13} />
+                                                                            <span>Support {sIdx + 1} (lien)</span>
+                                                                        </a>
+                                                                    ) : (
+                                                                        <>
+                                                                            <a
+                                                                                href={hrefDirect}
+                                                                                target="_blank"
+                                                                                rel="noreferrer"
+                                                                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+                                                                            >
+                                                                                <ExternalLink size={13} />
+                                                                                <span>Aperçu {sIdx + 1}</span>
+                                                                            </a>
+                                                                            <a
+                                                                                href={route('onboarding.support.telecharger', sup.id)}
+                                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white transition-colors"
+                                                                            >
+                                                                                <Download size={13} />
+                                                                                <span>Télécharger</span>
+                                                                            </a>
+                                                                        </>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })}
                                                     </div>
                                                 )}
                                             </div>
