@@ -473,36 +473,9 @@ export default function CreationCollaborateur({
                             7. Paramètres d'Accès Compte
                         </h2>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div>
-                                <label className="phaos-label">Login *</label>
-                                <input
-                                    type="text"
-                                    className="phaos-input"
-                                    value={data.login}
-                                    onChange={e => setData('login', e.target.value)}
-                                    required
-                                />
-                            </div>
-                            <div>
-                                <label className="phaos-label">Mot de Passe Initial *</label>
-                                <div className="relative">
-                                    <input
-                                        type={showPassword ? 'text' : 'password'}
-                                        className="phaos-input pr-10"
-                                        value={data.mdp}
-                                        // onChange={(e) => setData('mdp', e.target.value)}
-                                        required
-                                    />
-                                    {/* <button
-                                        type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-indigo-600"
-                                        aria-label={showPassword ? 'Masquer' : 'Afficher'}
-                                    >
-                                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                                    </button> */}
-                                </div>
-                            </div>
+                        <div className="p-3 rounded-lg bg-orange-50/70 border border-orange-200 text-xs text-slate-700">
+                            L'identifiant de connexion et le mot de passe temporaire sont générés automatiquement par le système et envoyés par e-mail après validation par la Direction.
+                        </div>
                             <div>
                                 <label className="phaos-label">Rôle Système *</label>
                                 <select
