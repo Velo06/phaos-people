@@ -8,7 +8,18 @@ export function formatDateFr(dateStr) {
     return d.toLocaleDateString('fr-FR');
 }
 
-export function BoutonModeEdition({ isEditing, isSaving, onEdit, onCancel, onSave }) {
+export function BoutonModeEdition({
+    isEditing,
+    isSaving,
+    onEdit,
+    onCancel,
+    onSave,
+    peutEditer = false,
+}) {
+    if (!peutEditer) {
+        return null;
+    }
+
     if (!isEditing) {
         return (
             <button
@@ -37,7 +48,7 @@ export function BoutonModeEdition({ isEditing, isSaving, onEdit, onCancel, onSav
                 type="button"
                 onClick={onSave}
                 disabled={isSaving}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-phaos-navy hover:bg-sky-900 disabled:opacity-50 text-white text-xs font-bold"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white text-xs font-bold transition-colors"
             >
                 <Check size={13} />
                 <span>{isSaving ? 'Enregistrement...' : 'Enregistrer'}</span>

@@ -8,6 +8,7 @@ export default function TabCarriereContrats({
     postesDisponibles = [],
     departementsDisponibles = [],
     managersDisponibles = [],
+    peutEditer = false
 }) {
     const [isEditing, setIsEditing] = useState(false);
 
@@ -27,6 +28,7 @@ export default function TabCarriereContrats({
     }, [personnel]);
 
     const handleSave = () => {
+        if (!peutEditer) return;
         put(route('rh.collaborateurs.update.carriere', personnel.id), {
             preserveScroll: true,
             onSuccess: () => setIsEditing(false),
@@ -34,6 +36,7 @@ export default function TabCarriereContrats({
     };
 
     const handleCancel = () => {
+        if (!peutEditer) return;
         setData(buildInitialData(personnel));
         setIsEditing(false);
     };
@@ -55,6 +58,7 @@ export default function TabCarriereContrats({
                         onEdit={() => setIsEditing(true)}
                         onCancel={handleCancel}
                         onSave={handleSave}
+                        peutEditer={peutEditer}
                     />
                 </div>
 
@@ -166,10 +170,10 @@ export default function TabCarriereContrats({
                     <h2 className="text-xs font-bold text-phaos-navy uppercase tracking-wider">
                         Historique des Contrats
                     </h2>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                    {/* <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
                         <Lock size={12} />
                         <span>Lecture seule</span>
-                    </span>
+                    </span> */}
                 </div>
                 {contrats.length === 0 ? (
                     <p className="text-xs text-slate-500">Aucun contrat enregistré.</p>
@@ -211,10 +215,10 @@ export default function TabCarriereContrats({
                     <h2 className="text-xs font-bold text-phaos-navy uppercase tracking-wider">
                         Historique des Postes
                     </h2>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                    {/* <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
                         <Lock size={12} />
                         <span>Lecture seule</span>
-                    </span>
+                    </span> */}
                 </div>
                 {postes.length === 0 ? (
                     <p className="text-xs text-slate-500">Aucun historique de poste enregistré.</p>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import { BoutonModeEdition } from './DetailFormHelpers';
 
-export default function TabQualifications({ personnel, referentiels = {} }) {
+export default function TabQualifications({ personnel, referentiels = {}, peutEditer = false, }) {
     const [isEditing, setIsEditing] = useState(false);
 
     const buildInitialData = (p) => ({
@@ -36,6 +36,7 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
     }, [personnel]);
 
     const handleSave = () => {
+        if (!peutEditer) return;
         put(route('rh.collaborateurs.update.qualifications', personnel.id), {
             preserveScroll: true,
             onSuccess: () => setIsEditing(false),
@@ -43,17 +44,20 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
     };
 
     const handleCancel = () => {
+        if (!peutEditer) return;
         setData(buildInitialData(personnel));
         setIsEditing(false);
     };
 
     const updateListItem = (listName, index, patch) => {
+        if (!peutEditer) return;
         const next = [...data[listName]];
         next[index] = { ...next[index], ...patch };
         setData(listName, next);
     };
 
     const removeListItem = (listName, index) => {
+        if (!peutEditer) return;
         setData(
             listName,
             data[listName].filter((_, i) => i !== index)
@@ -72,6 +76,7 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
                     onEdit={() => setIsEditing(true)}
                     onCancel={handleCancel}
                     onSave={handleSave}
+                    peutEditer={peutEditer}
                 />
             </div>
 
@@ -81,7 +86,7 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
                     <h3 className="text-xs font-bold text-phaos-navy uppercase tracking-wider">
                         Formation & Diplômes
                     </h3>
-                    {isEditing && (
+                    {isEditing && peutEditer && (
                         <button
                             type="button"
                             onClick={() =>
@@ -202,7 +207,7 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
                                                 d.annee || '—'
                                             )}
                                         </td>
-                                        {isEditing && (
+                                        {isEditing && peutEditer && (
                                             <td className="py-2.5 text-right">
                                                 <button
                                                     type="button"
@@ -229,7 +234,7 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
                         <h3 className="text-xs font-bold text-phaos-navy uppercase tracking-wider">
                             Compétences
                         </h3>
-                        {isEditing && (
+                        {isEditing && peutEditer && (
                             <button
                                 type="button"
                                 onClick={() =>
@@ -284,7 +289,7 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
                                     )}
 
                                     <div className="flex items-center gap-2 shrink-0">
-                                        {isEditing ? (
+                                        {isEditing && peutEditer ? (
                                             <>
                                                 <select
                                                     className="phaos-input text-xs py-1 w-24"
@@ -327,7 +332,7 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
                         <h3 className="text-xs font-bold text-phaos-navy uppercase tracking-wider">
                             Langues
                         </h3>
-                        {isEditing && (
+                        {isEditing && peutEditer && (
                             <button
                                 type="button"
                                 onClick={() =>
@@ -382,7 +387,7 @@ export default function TabQualifications({ personnel, referentiels = {} }) {
                                     )}
 
                                     <div className="flex items-center gap-2 shrink-0">
-                                        {isEditing ? (
+                                        {isEditing && peutEditer ? (
                                             <>
                                                 <select
                                                     className="phaos-input text-xs py-1 w-24"

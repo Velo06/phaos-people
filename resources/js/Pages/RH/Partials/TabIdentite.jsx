@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import { BoutonModeEdition, EditableInput, formatDateFr, ReadOnlyField } from './DetailFormHelpers';
 
-export default function TabIdentite({ personnel, situationsMatrimoniales = [] }) {
+export default function TabIdentite({ personnel, situationsMatrimoniales = [], peutEditer = false }) {
     const [isEditing, setIsEditing] = useState(false);
 
     const buildInitialData = (p) => ({
@@ -28,6 +28,7 @@ export default function TabIdentite({ personnel, situationsMatrimoniales = [] })
     }, [personnel]);
 
     const handleSave = () => {
+        if (!peutEditer) return;
         put(route('rh.collaborateurs.update.identite', personnel.id), {
             preserveScroll: true,
             onSuccess: () => setIsEditing(false),
@@ -35,6 +36,7 @@ export default function TabIdentite({ personnel, situationsMatrimoniales = [] })
     };
 
     const handleCancel = () => {
+        if (!peutEditer) return;
         reset();
         setData(buildInitialData(personnel));
         setIsEditing(false);
@@ -52,6 +54,7 @@ export default function TabIdentite({ personnel, situationsMatrimoniales = [] })
                     onEdit={() => setIsEditing(true)}
                     onCancel={handleCancel}
                     onSave={handleSave}
+                    peutEditer={peutEditer}
                 />
             </div>
 

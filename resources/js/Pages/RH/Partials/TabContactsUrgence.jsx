@@ -2,25 +2,29 @@ import React, { useEffect, useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import { BoutonModeEdition, EditableInput, ReadOnlyField } from './DetailFormHelpers';
 
-export default function TabContactsUrgence({ personnel }) {
+export default function TabContactsUrgence({ personnel, peutEditer = false }) {
     const [isEditing, setIsEditing] = useState(false);
 
-    const buildInitialData = (p) => ({
-        contact: p.contact ?? '',
-        email: p.email ?? '',
-        contact_pro: p.contact_pro ?? '',
-        email_pro: p.email_pro ?? '',
-        adresse_principale: p.adresse_principale ?? '',
-        adresse_secondaire: p.adresse_secondaire ?? '',
-        contacts_urgence: Array.isArray(p?.contacts_urgence)
-            ? p.contacts_urgence.map((cu) => ({
-                id: cu.id ?? null,
-                nom: cu.nom ?? '',
-                relation: cu.relation ?? '',
-                contact: cu.contact ?? '',
-            }))
-            : [],
-    });
+    const buildInitialData = (p) => {
+        const listeContacts = p?.contacts_urgence ?? p?.contactsUrgence ?? [];
+
+        return {
+            contact: p?.contact ?? '',
+            email: p?.email ?? '',
+            contact_pro: p?.contact_pro ?? '',
+            email_pro: p?.email_pro ?? '',
+            adresse_principale: p?.adresse_principale ?? '',
+            adresse_secondaire: p?.adresse_secondaire ?? '',
+            contacts_urgence: Array.isArray(listeContacts)
+                ? listeContacts.map((cu) => ({
+                    id: cu.id ?? null,
+                    nom: cu.nom ?? '',
+                    relation: cu.relation ?? '',
+                    contact: cu.contact ?? '',
+                }))
+                : [],
+        };
+    };
 
     const { data, setData, put, processing } = useForm(buildInitialData(personnel));
 
@@ -29,6 +33,7 @@ export default function TabContactsUrgence({ personnel }) {
     }, [personnel]);
 
     const handleSave = () => {
+        if (!peutEditer) return;
         put(route('rh.collaborateurs.update.contacts', personnel.id), {
             preserveScroll: true,
             onSuccess: () => setIsEditing(false),
@@ -36,6 +41,7 @@ export default function TabContactsUrgence({ personnel }) {
     };
 
     const handleCancel = () => {
+        if (!peutEditer) return;
         setData(buildInitialData(personnel));
         setIsEditing(false);
     };
@@ -74,6 +80,7 @@ export default function TabContactsUrgence({ personnel }) {
                         onEdit={() => setIsEditing(true)}
                         onCancel={handleCancel}
                         onSave={handleSave}
+                        peutEditer={peutEditer}
                     />
                 </div>
 
@@ -130,7 +137,7 @@ export default function TabContactsUrgence({ personnel }) {
                     <h2 className="text-xs font-bold text-phaos-navy uppercase tracking-wider">
                         Contacts d'Urgence
                     </h2>
-                    {isEditing && (
+                    {isEditing && peutEditer && (
                         <button
                             type="button"
                             onClick={ajouterContactUrgence}
@@ -202,7 +209,7 @@ export default function TabContactsUrgence({ personnel }) {
                                                 cu.contact || '—'
                                             )}
                                         </td>
-                                        {isEditing && (
+                                        {isEditing && peutEditer && (
                                             <td className="py-2.5 text-right">
                                                 <button
                                                     type="button"

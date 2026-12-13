@@ -3,6 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     Briefcase,
+    Eye,
     FolderOpen,
     GraduationCap,
     Phone,
@@ -24,6 +25,7 @@ const ONGLETS = [
 
 export default function CollaborateurDetail({
     personnel = {},
+    permissions = { peut_editer: false, peut_voir_dossier: false },
     postesDisponibles = [],
     departementsDisponibles = [],
     managersDisponibles = [],
@@ -33,10 +35,18 @@ export default function CollaborateurDetail({
     const { flash, errors } = usePage().props;
     const [activeTab, setActiveTab] = useState('identite');
 
+    const peutEditer = Boolean(permissions?.peut_editer);
+    const peutVoirDossier = Boolean(permissions?.peut_voir_dossier);
+
     const nomComplet =
         personnel.prenom && personnel.nom
             ? `${personnel.prenom} ${personnel.nom}`
             : 'Fiche Collaborateur';
+    const estRh = Boolean(permissions?.est_rh);
+    const hrefRetour = permissions?.url_retour || (estRh ? '/collaborateurs' : '/mon-equipe');
+    const labelRetour = estRh
+        ? 'Retour à la liste des collaborateurs'
+        : 'Retour à la liste de mon équipe';
 
     return (
         <AuthenticatedLayout>
@@ -47,13 +57,23 @@ export default function CollaborateurDetail({
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4 gap-4">
                     <div>
                         <Link
-                            href="/collaborateurs"
+                            href={hrefRetour}
                             className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
                         >
                             <ArrowLeft size={13} />
-                            <span>Retour à la liste des collaborateurs</span>
+                            <span>{labelRetour}</span>
                         </Link>
-                        <h1 className="text-xl font-bold text-phaos-navy">{nomComplet}</h1>
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <h1 className="text-xl font-bold text-phaos-navy">{nomComplet}</h1>
+                            {/* {!peutEditer && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                    <Eye size={12} />
+                                    Lecture seule
+                                </span>
+                            )} */}
+                        </div>
+
                         <p className="text-xs text-slate-500">
                             Matricule :{' '}
                             <strong className="text-slate-700">{personnel.matricule || 'N/A'}</strong> —{' '}
@@ -61,7 +81,7 @@ export default function CollaborateurDetail({
                         </p>
                     </div>
 
-                    {personnel.id && (
+                    {personnel.id && peutVoirDossier && (
                         <Link
                             href={route('collaborateurs.dossier.show', personnel.id)}
                             className="phaos-btn-primary inline-flex items-center gap-2 text-xs font-bold self-start sm:self-auto"
@@ -114,10 +134,13 @@ export default function CollaborateurDetail({
                     <TabIdentite
                         personnel={personnel}
                         situationsMatrimoniales={situationsMatrimoniales}
+                        peutEditer={peutEditer}
                     />
                 )}
 
-                {activeTab === 'contacts' && <TabContactsUrgence personnel={personnel} />}
+                {activeTab === 'contacts' && (
+                    <TabContactsUrgence personnel={personnel} peutEditer={peutEditer} />
+                )}
 
                 {activeTab === 'carriere' && (
                     <TabCarriereContrats
@@ -125,11 +148,16 @@ export default function CollaborateurDetail({
                         postesDisponibles={postesDisponibles}
                         departementsDisponibles={departementsDisponibles}
                         managersDisponibles={managersDisponibles}
+                        peutEditer={peutEditer}
                     />
                 )}
 
                 {activeTab === 'qualifications' && (
-                    <TabQualifications personnel={personnel} referentiels={referentiels} />
+                    <TabQualifications
+                        personnel={personnel}
+                        referentiels={referentiels}
+                        peutEditer={peutEditer}
+                    />
                 )}
             </div>
         </AuthenticatedLayout>

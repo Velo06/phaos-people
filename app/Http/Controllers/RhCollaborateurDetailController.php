@@ -7,63 +7,98 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\Route;
 
 class RhCollaborateurDetailController extends Controller
 {
     public function show(int $id)
-    {
-        $relations = [
-            'poste_actuel',
-            'departement',
-            'chef_hierarchique',
-            'situation_matrimoniale',
-            'contacts_urgence',
-            'historique_contrats.type_contrat',
-            'historique_postes.poste',
-            'diplomes.diplome',
-            'diplomes.filiere',
-            'competences.competence',
-            'langues.langue',
-        ];
+{
+    $user = auth()->user();
+    $codeRole = strtoupper(trim((string) ($user?->role?->code ?? '')));
+    $idPersonnelConnecte = (int) ($user?->id_personnel ?? 0);
 
-        $relationsExistantes = collect($relations)
-            ->filter(fn ($rel) => method_exists(Personnel::class, explode('.', $rel)[0]))
-            ->values()
-            ->all();
+    $relations = [
+        'poste_actuel',
+        'departement',
+        'chef_hierarchique',
+        'situation_matrimoniale',
+        'contactsUrgence',
+        'historique_contrats.type_contrat',
+        'historique_postes.poste',
+        'diplomes.diplome',
+        'diplomes.filiere',
+        'competences.competence',
+        'langues.langue',
+    ];
 
-        $collaborateur = Personnel::with($relationsExistantes)->findOrFail($id);
+    $relationsExistantes = collect($relations)
+        ->filter(fn ($rel) => method_exists(Personnel::class, explode('.', $rel)[0]))
+        ->values()
+        ->all();
 
-        return Inertia::render('RH/CollaborateurDetail', [
-            'personnel' => $collaborateur,
-            'postesDisponibles' => class_exists(\App\Models\Poste::class)
-                ? \App\Models\Poste::orderBy('libelle')->get(['id', 'libelle'])
-                : [],
-            'departementsDisponibles' => class_exists(\App\Models\Departement::class)
-                ? \App\Models\Departement::orderBy('libelle')->get(['id', 'libelle'])
-                : [],
-            'managersDisponibles' => Personnel::where('id', '!=', $collaborateur->id)
-                ->orderBy('nom')
-                ->orderBy('prenom')
-                ->get(['id', 'nom', 'prenom', 'matricule']),
-            'situationsMatrimoniales' => class_exists(\App\Models\SituationMatrimoniale::class)
-                ? \App\Models\SituationMatrimoniale::orderBy('libelle')->get(['id', 'libelle'])
-                : [],
-            'referentiels' => [
-                'diplomes' => class_exists(\App\Models\Diplome::class)
-                    ? \App\Models\Diplome::orderBy('libelle')->get(['id', 'libelle'])
-                    : [],
-                'filieres' => class_exists(\App\Models\Filiere::class)
-                    ? \App\Models\Filiere::orderBy('libelle')->get(['id', 'libelle'])
-                    : [],
-                'competences' => class_exists(\App\Models\Competence::class)
-                    ? \App\Models\Competence::orderBy('descri')->get(['id', 'descri'])
-                    : [],
-                'langues' => class_exists(\App\Models\Langue::class)
-                    ? \App\Models\Langue::orderBy('libelle')->get(['id', 'libelle'])
-                    : [],
-            ],
-        ]);
+    $collaborateur = Personnel::with($relationsExistantes)->findOrFail($id);
+
+    $estRh = in_array($codeRole, ['RH', 'RESSOURCES_HUMAINES'], true);
+    $estChef = in_array($codeRole, ['CHEF_HIERARCHIQUE', 'CHEF', 'MANAGER'], true);
+
+    if ($estRh) {
+        $peutEditer = true;
+        $peutVoirDossier = true;
+    } elseif ($estChef) {
+        $estDansSonEquipe = $idPersonnelConnecte > 0
+            && (int) $collaborateur->id_chef_hierarchique === $idPersonnelConnecte;
+
+        if (!$estDansSonEquipe) {
+            abort(403, 'Vous ne pouvez consulter que les collaborateurs de votre équipe.');
+        }
+
+        $peutEditer = false;
+        $peutVoirDossier = false;
+    } else {
+        abort(403, 'Accès non autorisé à la fiche collaborateur.');
     }
+    // Adaptez les noms de routes (ex. 'chef.equipe.index' et 'rh.collaborateurs.index') selon votre routes/web.php
+    $urlRetour = $estRh
+        ? (Route::has('collaborateurs.index') ? route('collaborateurs.index') : '/collaborateurs')
+        : (Route::has('equipe.mes-collaborateurs') ? route('equipe.mes-collaborateurs') : '/equipe/mes-collaborateurs');
+
+    return Inertia::render('RH/CollaborateurDetail', [
+        'personnel' => $collaborateur,
+        'permissions' => [
+            'peut_editer' => $peutEditer,
+            'peut_voir_dossier' => $peutVoirDossier,
+            'est_rh' => $estRh,
+            'url_retour' => $urlRetour, 
+        ],
+        'postesDisponibles' => class_exists(\App\Models\Poste::class)
+            ? \App\Models\Poste::orderBy('libelle')->get(['id', 'libelle'])
+            : [],
+        'departementsDisponibles' => class_exists(\App\Models\Departement::class)
+            ? \App\Models\Departement::orderBy('libelle')->get(['id', 'libelle'])
+            : [],
+        'managersDisponibles' => Personnel::where('id', '!=', $collaborateur->id)
+            ->orderBy('nom')
+            ->orderBy('prenom')
+            ->get(['id', 'nom', 'prenom', 'matricule']),
+        'situationsMatrimoniales' => class_exists(\App\Models\SituationMatrimoniale::class)
+            ? \App\Models\SituationMatrimoniale::orderBy('libelle')->get(['id', 'libelle'])
+            : [],
+        'referentiels' => [
+            'diplomes' => class_exists(\App\Models\Diplome::class)
+                ? \App\Models\Diplome::orderBy('libelle')->get(['id', 'libelle'])
+                : [],
+            'filieres' => class_exists(\App\Models\Filiere::class)
+                ? \App\Models\Filiere::orderBy('libelle')->get(['id', 'libelle'])
+                : [],
+            'competences' => class_exists(\App\Models\Competence::class)
+                ? \App\Models\Competence::orderBy('descri')->get(['id', 'descri'])
+                : [],
+            'langues' => class_exists(\App\Models\Langue::class)
+                ? \App\Models\Langue::orderBy('libelle')->get(['id', 'libelle'])
+                : [],
+        ],
+    ]);
+}
 
     public function updateIdentite(Request $request, int $id)
     {
@@ -89,56 +124,68 @@ class RhCollaborateurDetailController extends Controller
     }
 
     public function updateContacts(Request $request, int $id)
-    {
-        $personnel = Personnel::findOrFail($id);
+{
+    $personnel = Personnel::findOrFail($id);
 
-        $validated = $request->validate([
-            'contact' => 'nullable|string|max:50',
-            'email' => 'nullable|email|max:150',
-            'contact_pro' => 'nullable|string|max:50',
-            'email_pro' => 'nullable|email|max:150',
-            'adresse_principale' => 'nullable|string|max:500',
-            'adresse_secondaire' => 'nullable|string|max:500',
-            'contacts_urgence' => 'nullable|array',
-            'contacts_urgence.*.id' => 'nullable|integer',
-            'contacts_urgence.*.nom' => 'required|string|max:150',
-            'contacts_urgence.*.relation' => 'nullable|string|max:100',
-            'contacts_urgence.*.contact' => 'required|string|max:50',
-        ]);
+    $validated = $request->validate([
+        'contact' => 'nullable|string|max:50',
+        'email' => 'nullable|email|max:150',
+        'contact_pro' => 'nullable|string|max:50',
+        'email_pro' => 'nullable|email|max:150',
+        'adresse_principale' => 'nullable|string|max:500',
+        'adresse_secondaire' => 'nullable|string|max:500',
+        'contacts_urgence' => 'nullable|array',
+        'contacts_urgence.*.id' => 'nullable|integer',
+        'contacts_urgence.*.nom' => 'nullable|string|max:150',
+        'contacts_urgence.*.relation' => 'nullable|string|max:100',
+        'contacts_urgence.*.contact' => 'nullable|string|max:50',
+    ]);
 
-        DB::transaction(function () use ($personnel, $validated) {
-            $this->appliquerChampsExistants($personnel, $validated);
-            $personnel->save();
+    DB::transaction(function () use ($personnel, $validated) {
+        $this->appliquerChampsExistants($personnel, $validated);
+        $personnel->save();
 
-            if (isset($validated['contacts_urgence']) && method_exists($personnel, 'contacts_urgence')) {
-                $rel = $personnel->contacts_urgence();
-                $idsConserves = [];
+        if (array_key_exists('contacts_urgence', $validated) && method_exists($personnel, 'contactsUrgence')) {
+            $idsConserves = [];
 
-                foreach ($validated['contacts_urgence'] as $cu) {
-                    $payload = [
-                        'nom' => $cu['nom'],
-                        'relation' => $cu['relation'] ?? '',
-                        'contact' => $cu['contact'],
-                    ];
+            foreach (($validated['contacts_urgence'] ?? []) as $cu) {
+                $nom = trim((string) ($cu['nom'] ?? ''));
+                $relation = trim((string) ($cu['relation'] ?? ''));
+                $contact = trim((string) ($cu['contact'] ?? ''));
 
-                    if (!empty($cu['id'])) {
-                        $modele = $rel->where('id', $cu['id'])->first();
-                        if ($modele) {
-                            $modele->update($payload);
-                            $idsConserves[] = $modele->id;
-                        }
-                    } else {
-                        $cree = $rel->create($payload);
-                        $idsConserves[] = $cree->id;
+                if ($nom === '' && $relation === '' && $contact === '') {
+                    continue;
+                }
+
+                $payload = [
+                    'nom' => $nom,
+                    'relation' => $relation !== '' ? $relation : null,
+                    'contact' => $contact,
+                ];
+
+                if (!empty($cu['id'])) {
+                    $modele = $personnel->contactsUrgence()->where('id', (int) $cu['id'])->first();
+                    if ($modele) {
+                        $modele->update($payload);
+                        $idsConserves[] = (int) $modele->id;
+                        continue;
                     }
                 }
 
-                $rel->whereNotIn('id', $idsConserves)->delete();
+                $cree = $personnel->contactsUrgence()->create($payload);
+                $idsConserves[] = (int) $cree->id;
             }
-        });
 
-        return back()->with('success', 'Coordonnées et contacts d\'urgence mis à jour.');
-    }
+            if (count($idsConserves) > 0) {
+                $personnel->contactsUrgence()->whereNotIn('id', $idsConserves)->delete();
+            } else {
+                $personnel->contactsUrgence()->delete();
+            }
+        }
+    });
+
+    return back()->with('success', 'Coordonnées et contacts d\'urgence mis à jour.');
+}
 
     public function updateCarriere(Request $request, int $id)
     {
