@@ -267,4 +267,10 @@ Route::middleware(['auth', /* votre middleware ou gate RH */])
         Route::post('/collaborateurs/import-csv', [ImportCollaborateursController::class, 'store'])
             ->name('collaborateur.import.csv');
     });
+Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/marquer-lu', [DossierCollaborateurController::class, 'marquerLu'])
+    ->name('collaborateurs.documents.marquer-lu');
+
+Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/approuver', [DossierCollaborateurController::class, 'approuver'])
+    ->name('collaborateurs.documents.approuver');
+
 require __DIR__.'/auth.php';
