@@ -4,9 +4,9 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 import axios from 'axios';
 import {
-    Eye,
-    EyeOff,
-    ArrowLeft
+    ArrowLeft,
+    Upload,
+    FileSpreadsheet
 } from 'lucide-react';
 
 export default function CreationCollaborateur({
@@ -29,7 +29,22 @@ export default function CreationCollaborateur({
     const [filiereOptions, setfiliereOptions] = useState(initialfiliere);
     const [langueOptions, setlangueOptions] = useState(initiallangue);
     const [competenceOptions, setcompetenceOptions] = useState(initialcompetence);
-    const [showPassword, setShowPassword] = useState(false);
+
+    // Formulaire dédié à l'import CSV (tout ou rien)
+    const csvForm = useForm({
+        fichier_csv: null,
+    });
+
+    const handleCsvSubmit = (e) => {
+        e.preventDefault();
+        if (!csvForm.data.fichier_csv) return;
+
+        csvForm.post(route('rh.collaborateur.import.csv'), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => csvForm.reset('fichier_csv'),
+        });
+    };
 
     const { data, setData, post, processing, errors } = useForm({
         nom: '',
@@ -114,7 +129,6 @@ export default function CreationCollaborateur({
         if (!val || !val.trim()) return;
 
         try {
-            // Utilisation de axios (embarque automatiquement le X-CSRF-TOKEN de Laravel)
             const res = await axios.post(`/rh/quick-add/${type}`, { value: val.trim() });
             const newItem = res.data;
 
@@ -171,6 +185,42 @@ export default function CreationCollaborateur({
                         {flash.success}
                     </div>
                 )}
+
+                {/* BLOC IMPORT CSV (TOUT OU RIEN) */}
+                <div className="phaos-card space-y-3 border-l-4 border-l-orange-500">
+                    <div className="flex items-center justify-between border-b pb-2">
+                        <h2 className="text-xs font-bold text-phaos-navy uppercase tracking-wider flex items-center gap-2">
+                            <FileSpreadsheet size={15} className="text-orange-600" />
+                            <span>Import en masse par fichier CSV (Tout ou rien)</span>
+                        </h2>
+                        <span className="text-[11px] text-slate-500">
+                            En cas d'erreur sur une ligne, aucune création n'est enregistrée.
+                        </span>
+                    </div>
+
+                    <form onSubmit={handleCsvSubmit} className="flex flex-col sm:flex-row sm:items-center gap-3">
+                        <input
+                            type="file"
+                            accept=".csv,text/csv"
+                            className="phaos-input text-xs flex-1"
+                            onChange={(e) => csvForm.setData('fichier_csv', e.target.files?.[0] ?? null)}
+                        />
+                        <button
+                            type="submit"
+                            disabled={csvForm.processing || !csvForm.data.fichier_csv}
+                            className="phaos-btn-primary inline-flex items-center justify-center gap-2 text-xs font-bold px-4 py-2.5 disabled:opacity-50"
+                        >
+                            <Upload size={14} />
+                            <span>{csvForm.processing ? 'Import en cours...' : 'Importer le CSV'}</span>
+                        </button>
+                    </form>
+
+                    {(csvForm.errors.fichier_csv || csvForm.errors.csv) && (
+                        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs font-semibold">
+                            {csvForm.errors.fichier_csv || csvForm.errors.csv}
+                        </div>
+                    )}
+                </div>
 
                 {Object.keys(errors).length > 0 && (
                     <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs space-y-1">
@@ -473,9 +523,9 @@ export default function CreationCollaborateur({
                             7. Paramètres d'Accès Compte
                         </h2>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div className="p-3 rounded-lg bg-orange-50/70 border border-orange-200 text-xs text-slate-700">
-                            L'identifiant de connexion et le mot de passe temporaire sont générés automatiquement par le système et envoyés par e-mail après validation par la Direction.
-                        </div>
+                            <div className="p-3 rounded-lg bg-orange-50/70 border border-orange-200 text-xs text-slate-700">
+                                L'identifiant de connexion et le mot de passe temporaire sont générés automatiquement par le système et envoyés par e-mail après validation par la Direction.
+                            </div>
                             <div>
                                 <label className="phaos-label">Rôle Système *</label>
                                 <select

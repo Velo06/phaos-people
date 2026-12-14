@@ -20,6 +20,7 @@ use App\Http\Controllers\RhDashboardController;
 use App\Http\Controllers\DirectionDashboardController;
 use App\Http\Controllers\RhCollaborateurDetailController;
 use App\Http\Controllers\ParametrageCongesController;
+use App\Http\Controllers\ImportCollaborateursController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -259,4 +260,11 @@ Route::middleware(['auth', /* middleware ou gate RH */])
         Route::put('/', [ParametrageCongesController::class, 'update'])->name('update');
     });
 
+Route::middleware(['auth', /* votre middleware ou gate RH */])
+    ->prefix('rh')
+    ->name('rh.')
+    ->group(function () {
+        Route::post('/collaborateurs/import-csv', [ImportCollaborateursController::class, 'store'])
+            ->name('collaborateur.import.csv');
+    });
 require __DIR__.'/auth.php';
