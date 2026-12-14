@@ -294,70 +294,88 @@ class AbsenceController extends Controller
      * 2. Historique de mes demandes d'absence (VALIDE, REFUSE)
      */
     public function historiqueDemandes()
-    {
-        $idPersonnel = (int) auth()->user()->id_personnel;
+{
+    $idPersonnel = (int) auth()->user()->id_personnel;
 
-        $collection = DemandeAbsence::with([
-            'personnel',
-            'typeAbsence',
-            'typePermission',
-            'interim',
-            'statut',
-            'etapeCourante',
-        ])
-            ->where('id_personnel', $idPersonnel)
-            ->whereHas('statut', fn ($q) => $q->whereIn('code', self::STATUTS_CLOTURES))
-            ->orderByDesc('date_heure_demande')
+    $collection = DemandeAbsence::with([
+        'personnel',
+        'typeAbsence',
+        'typePermission',
+        'interim',
+        'statut',
+        'etapeCourante',
+    ])
+        ->where('id_personnel', $idPersonnel)
+        ->whereHas('statut', fn ($q) => $q->whereIn('code', self::STATUTS_CLOTURES))
+        ->orderByDesc('date_heure_demande')
+        ->get();
+
+    // Récupérer le dernier commentaire enregistré dans l'historique par demande
+    $ids = $collection->pluck('id')->all();
+    $commentairesParDemande = [];
+
+    if (!empty($ids)) {
+        $lignesHistorique = DB::table('historique_statut_demande_absence')
+            ->whereIn('id_demande', $ids)
+            ->orderBy('id')
             ->get();
 
-        // Récupérer le dernier commentaire enregistré dans l'historique par demande
-        $ids = $collection->pluck('id')->all();
-        $commentairesParDemande = [];
-
-        if (!empty($ids)) {
-            $lignesHistorique = DB::table('historique_statut_demande_absence')
-                ->whereIn('id_demande', $ids)
-                ->orderBy('id')
-                ->get();
-
-            foreach ($lignesHistorique as $ligne) {
-                $commentairesParDemande[$ligne->id_demande] = $ligne->commentaire;
-            }
+        foreach ($lignesHistorique as $ligne) {
+            $commentairesParDemande[$ligne->id_demande] = $ligne->commentaire;
         }
-
-        $demandes = $collection->map(
-            fn ($d) => $this->formaterDemande($d, $commentairesParDemande[$d->id] ?? null)
-        );
-
-        return Inertia::render('Conges/HistoriqueDemandes', [
-            'demandes' => $demandes,
-        ]);
     }
+
+    $demandes = $collection->map(
+        fn ($d) => $this->formaterDemande($d, $commentairesParDemande[$d->id] ?? null)
+    );
+
+    $interims = $demandes
+        ->pluck('interim')
+        ->filter(fn ($v) => is_string($v) && trim($v) !== '')
+        ->map(fn ($v) => trim($v))
+        ->unique()
+        ->sort()
+        ->values();
+
+    return Inertia::render('Conges/HistoriqueDemandes', [
+        'demandes' => $demandes,
+        'interims' => $interims,
+    ]);
+}
 
     /**
      * 3. Demandes VALIDÉES dont l'utilisateur connecté est l'intérimaire
      */
     public function mesInterims()
-    {
-        $idPersonnel = (int) auth()->user()->id_personnel;
+{
+    $idPersonnel = (int) auth()->user()->id_personnel;
 
-        $demandes = DemandeAbsence::with([
-            'personnel',
-            'typeAbsence',
-            'typePermission',
-            'interim',
-            'statut',
-        ])
-            ->where('id_interim', $idPersonnel)
-            ->whereHas('statut', fn ($q) => $q->where('code', 'VALIDE'))
-            ->orderByDesc('date_debut')
-            ->get()
-            ->map(fn ($d) => $this->formaterDemande($d));
+    $demandes = DemandeAbsence::with([
+        'personnel',
+        'typeAbsence',
+        'typePermission',
+        'interim',
+        'statut',
+    ])
+        ->where('id_interim', $idPersonnel)
+        ->whereHas('statut', fn ($q) => $q->where('code', 'VALIDE'))
+        ->orderByDesc('date_debut')
+        ->get()
+        ->map(fn ($d) => $this->formaterDemande($d));
 
-        return Inertia::render('Conges/MesInterims', [
-            'demandes' => $demandes,
-        ]);
-    }
+    $collaborateurs = $demandes
+        ->pluck('demandeur')
+        ->filter(fn ($v) => is_string($v) && trim($v) !== '')
+        ->map(fn ($v) => trim($v))
+        ->unique()
+        ->sort()
+        ->values();
+
+    return Inertia::render('Conges/MesInterims', [
+        'demandes' => $demandes,
+        'collaborateurs' => $collaborateurs,
+    ]);
+}
 
     public function calendrierAbsences(Request $request)
     {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle,
@@ -6,12 +6,79 @@ import {
     CheckCircle2,
     ExternalLink,
     XCircle,
-    ArrowLeft
+    ArrowLeft,
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
-export default function HistoriqueDemandes({ demandes = [] }) {
+export default function HistoriqueDemandes({ demandes = [], interims = [] }) {
+    const [recherche, setRecherche] = useState('');
+    const [filtreInterim, setFiltreInterim] = useState('');
+    const [dateMin, setDateMin] = useState('');
+    const [dateMax, setDateMax] = useState('');
+
+    const optionsInterim = useMemo(() => {
+        if (interims.length > 0) return interims;
+        return [
+            ...new Set(
+                demandes
+                    .map((d) => (d.interim ? d.interim.trim() : ''))
+                    .filter(Boolean)
+            ),
+        ].sort();
+    }, [demandes, interims]);
+
+    const demandesFiltrees = useMemo(() => {
+        const terme = recherche.trim().toLowerCase();
+
+        return demandes.filter((d) => {
+            if (filtreInterim && (d.interim || '').trim() !== filtreInterim) {
+                return false;
+            }
+
+            // Filtre par période (chevauchement avec [date_debut, date_fin])
+            const debut = d.date_debut || '';
+            const fin = d.date_fin || d.date_debut || '';
+
+            if (dateMin && fin && fin < dateMin) {
+                return false;
+            }
+            if (dateMax && debut && debut > dateMax) {
+                return false;
+            }
+
+            if (!terme) return true;
+
+            const champsRecherche = [
+                d.type_absence,
+                d.type_permission,
+                d.motif,
+                d.passation,
+                d.interim,
+                d.statut_libelle,
+                d.dernier_commentaire,
+                d.date_debut,
+                d.date_fin,
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+
+            return champsRecherche.includes(terme);
+        });
+    }, [demandes, recherche, filtreInterim, dateMin, dateMax]);
+
+    const aFiltresActifs = Boolean(
+        recherche.trim() || filtreInterim || dateMin || dateMax
+    );
+
+    const reinitialiserFiltres = () => {
+        setRecherche('');
+        setFiltreInterim('');
+        setDateMin('');
+        setDateMax('');
+    };
+
     return (
         <AuthenticatedLayout>
             <Head title="Historique de mes Absences - PHAOS PEOPLE" />
@@ -24,19 +91,88 @@ export default function HistoriqueDemandes({ demandes = [] }) {
             </Link>
             <div className="max-w-7xl mx-auto space-y-6 pb-12">
                 {/* En-tête */}
-                <div className="border-b border-slate-200 pb-4">
-                    <h1 className="text-xl font-bold text-phaos-navy">
-                        Historique de mes Demandes d'Absence
-                    </h1>
-                    <p className="text-xs text-slate-500">
-                        Consultez l'ensemble de vos demandes clôturées (validées ou refusées) et les décisions associées.
-                    </p>
+                <div className="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+                    <div>
+                        <h1 className="text-xl font-bold text-phaos-navy">
+                            Historique de mes Demandes d'Absence
+                        </h1>
+                        <p className="text-xs text-slate-500">
+                            Consultez l'ensemble de vos demandes clôturées (validées ou refusées) et les décisions associées.
+                        </p>
+                    </div>
+                    <div className="text-xs font-semibold text-slate-500">
+                        {demandesFiltrees.length} / {demandes.length} demande(s) affichée(s)
+                    </div>
+                </div>
+
+                {/* Barre de filtres */}
+                <div className="phaos-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    <div className="lg:col-span-2">
+                        <label className="phaos-label">Recherche multicritère</label>
+                        <input
+                            type="text"
+                            value={recherche}
+                            onChange={(e) => setRecherche(e.target.value)}
+                            placeholder="Type d'absence, motif, passation, commentaire..."
+                            className="phaos-input text-xs"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="phaos-label">Intérim</label>
+                        <select
+                            value={filtreInterim}
+                            onChange={(e) => setFiltreInterim(e.target.value)}
+                            className="phaos-input text-xs"
+                        >
+                            <option value="">Tous les intérimaires</option>
+                            {optionsInterim.map((nom) => (
+                                <option key={nom} value={nom}>
+                                    {nom}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label className="phaos-label">Date min</label>
+                        <input
+                            type="date"
+                            value={dateMin}
+                            onChange={(e) => setDateMin(e.target.value)}
+                            className="phaos-input text-xs"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="phaos-label">Date max</label>
+                        <input
+                            type="date"
+                            value={dateMax}
+                            onChange={(e) => setDateMax(e.target.value)}
+                            className="phaos-input text-xs"
+                        />
+                    </div>
+
+                    {aFiltresActifs && (
+                        <div className="sm:col-span-2 lg:col-span-5 flex justify-end">
+                            <button
+                                type="button"
+                                onClick={reinitialiserFiltres}
+                                className="text-xs font-semibold text-slate-600 hover:text-phaos-orange px-3 py-1.5"
+                            >
+                                Réinitialiser les filtres
+                            </button>
+                        </div>
+                    )}
                 </div>
 
                 <div className="phaos-card p-0 overflow-hidden">
-                    {demandes.length === 0 ? (
+                    {demandesFiltrees.length === 0 ? (
                         <div className="text-center py-12 text-xs text-slate-500">
-                            Aucune ancienne demande validée ou refusée pour le moment.
+                            {demandes.length === 0
+                                ? 'Aucune ancienne demande validée ou refusée pour le moment.'
+                                : 'Aucune demande ne correspond aux filtres sélectionnés.'}
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
@@ -51,7 +187,7 @@ export default function HistoriqueDemandes({ demandes = [] }) {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {demandes.map((d) => (
+                                    {demandesFiltrees.map((d) => (
                                         <tr key={d.id} className="hover:bg-slate-50/70 align-top">
                                             {/* Type & Détails */}
                                             <td className="py-3.5 px-4 max-w-xs space-y-1">
