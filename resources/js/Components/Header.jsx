@@ -23,7 +23,7 @@ const Header = React.memo(({ authUser }) => {
     }, []);
 
     return (
-        <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-10 shadow-xs">
+        <header className="fixed top-0 left-64 right-0 h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between z-20 shadow-xs">
 
             {/* Titre dynamique / Fil d'Ariane */}
             <div className="flex items-center gap-2">

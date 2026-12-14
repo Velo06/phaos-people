@@ -86,3 +86,9 @@
     color: var(--phaos-ink);
     margin-bottom: 0.25rem;
 }
+
+/* Layout fixe Sidebar + Header */
+.phaos-main-offset {
+    padding-left: 16rem;
+    padding-top: 4rem;
+}
