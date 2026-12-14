@@ -15,6 +15,8 @@ class DocumentCollaborateur extends Model
         'chemin_fichier',
         'date_soumission',
         'observation',
+        'date_lecture',
+        'date_approbation',
     ];
 
     public function typeDocument()

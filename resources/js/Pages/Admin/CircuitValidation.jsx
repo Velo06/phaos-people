@@ -161,7 +161,7 @@ export default function CircuitValidation({
                     ) : (
                         etapesActives.map((etape, index) => (
                             <React.Fragment key={etape.id}>
-                                <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-[#004B87] font-semibold">
+                                <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-orange-600 font-semibold">
                                     {etape.ordre}. {etape.libelle} ({etape.role_responsable?.libelle ?? `Rôle #${etape.id_role_responsable}`})
                                 </span>
                                 {index < etapesActives.length - 1 && (

@@ -9,6 +9,7 @@ import {
     FilePlus2,
     FolderDown,
     Pencil,
+    ShieldCheck,
     Upload,
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -23,6 +24,7 @@ export default function DossierDocuments({
         peutUploaderNouveauxCollaborateur: false,
         peutModifierExistantsRh: false,
         peutGenererEntreprise: false,
+        peutLireEtApprouver: false,
         estRh: false,
     },
 }) {
@@ -33,6 +35,7 @@ export default function DossierDocuments({
     const [observations, setObservations] = useState({});
     const [processing, setProcessing] = useState(false);
     const [generatingId, setGeneratingId] = useState(null);
+    const [actionDocId, setActionDocId] = useState(null);
 
     // État pour la modification par un RH d'un document collaborateur déjà existant
     const [editingDocId, setEditingDocId] = useState(null);
@@ -144,6 +147,47 @@ export default function DossierDocuments({
         );
     };
 
+    const handleMarquerLu = (idDocument) => {
+        setActionDocId(idDocument);
+        router.post(
+            route('collaborateurs.documents.marquer-lu', {
+                idPersonnel: personnel.id,
+                idDocument,
+            }),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setActionDocId(null),
+            }
+        );
+    };
+
+    const handleApprouver = (idDocument) => {
+        setActionDocId(idDocument);
+        router.post(
+            route('collaborateurs.documents.approuver', {
+                idPersonnel: personnel.id,
+                idDocument,
+            }),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setActionDocId(null),
+            }
+        );
+    };
+
+    const formatDateHeure = (val) => {
+        if (!val) return '';
+        const d = new Date(val);
+        if (Number.isNaN(d.getTime())) return String(val);
+        return d.toLocaleDateString('fr-FR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+        });
+    };
+
     const aAuMoinsUnNouveauFichier = Object.values(selectedFiles).some(
         (arr) => Array.isArray(arr) && arr.length > 0
     );
@@ -182,29 +226,31 @@ export default function DossierDocuments({
                         {permissions.estRh && (
                             <a
                                 href={route('collaborateurs.dossier.telecharger', personnel.id)}
-                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:border-[#004B87] hover:text-[#004B87] shadow-sm transition-colors"
+                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:border-orange-500 hover:text-orange-600 shadow-sm transition-colors"
                             >
                                 <FolderDown size={15} />
                                 <span>Télécharger le dossier</span>
                             </a>
                         )}
-                        <div className="flex items-center justify-between text-xs mb-1.5">
-                            <span className="font-semibold text-slate-600">Complétude globale</span>
-                            <span
-                                className={`font-bold ${
-                                    completude.estComplet ? 'text-emerald-700' : 'text-amber-700'
-                                }`}
-                            >
-                                {completude.pourcentage}% ({completude.totalFourni}/{completude.totalRequis})
-                            </span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div
-                                className={`h-full transition-all duration-300 ${
-                                    completude.estComplet ? 'bg-emerald-600' : 'bg-amber-500'
-                                }`}
-                                style={{ width: `${Math.min(100, completude.pourcentage)}%` }}
-                            />
+                        <div className="min-w-[180px]">
+                            <div className="flex items-center justify-between text-xs mb-1.5">
+                                <span className="font-semibold text-slate-600">Complétude globale</span>
+                                <span
+                                    className={`font-bold ${
+                                        completude.estComplet ? 'text-emerald-700' : 'text-amber-700'
+                                    }`}
+                                >
+                                    {completude.pourcentage}% ({completude.totalFourni}/{completude.totalRequis})
+                                </span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div
+                                    className={`h-full transition-all duration-300 ${
+                                        completude.estComplet ? 'bg-emerald-600' : 'bg-amber-500'
+                                    }`}
+                                    style={{ width: `${Math.min(100, completude.pourcentage)}%` }}
+                                />
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -298,44 +344,102 @@ export default function DossierDocuments({
                                                         )}
                                                     </div>
 
-                                                    {/* Fichiers déjà enregistrés : consultation pour tous + modification RH si origine 'collaborateur' */}
+                                                    {/* Fichiers déjà enregistrés */}
                                                     {docsFournis.length > 0 && (
                                                         <div className="space-y-2 pt-1">
                                                             <div className="flex flex-wrap items-center gap-2">
-                                                                {docsFournis.map((doc, idx) => (
-                                                                    <div
-                                                                        key={doc.id}
-                                                                        className="inline-flex items-center gap-1.5 rounded-md bg-sky-50 px-2.5 py-1 text-xs"
-                                                                    >
-                                                                        <a
-                                                                            href={`/storage/${doc.chemin_fichier}`}
-                                                                            target="_blank"
-                                                                            rel="noopener noreferrer"
-                                                                            className="inline-flex items-center gap-1.5 font-semibold text-[#004B87] hover:underline"
-                                                                        >
-                                                                            <FileCheck size={13} />
-                                                                            <span>
-                                                                                {docsFournis.length > 1
-                                                                                    ? `Pièce #${idx + 1}`
-                                                                                    : 'Consulter'}
-                                                                            </span>
-                                                                            <ExternalLink size={11} />
-                                                                        </a>
+                                                                {docsFournis.map((doc, idx) => {
+                                                                    const estLu = Boolean(doc.date_lecture);
+                                                                    const estApprouve = Boolean(doc.date_approbation);
 
-                                                                        {permissions.peutModifierExistantsRh &&
-                                                                            estOrigineCollaborateur && (
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() => ouvrirEditionRh(doc)}
-                                                                                    className="ml-1 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-900 border-l border-sky-200 pl-1.5"
-                                                                                    title="Modifier ce fichier importé par le collaborateur"
-                                                                                >
-                                                                                    <Pencil size={11} />
-                                                                                    <span>Modifier</span>
-                                                                                </button>
+                                                                    return (
+                                                                        <div
+                                                                            key={doc.id}
+                                                                            className="inline-flex flex-wrap items-center gap-2 rounded-md bg-sky-50 px-2.5 py-1.5 text-xs"
+                                                                        >
+                                                                            <a
+                                                                                href={`/storage/${doc.chemin_fichier}`}
+                                                                                target="_blank"
+                                                                                rel="noopener noreferrer"
+                                                                                onClick={() => {
+                                                                                    if (
+                                                                                        permissions.peutLireEtApprouver &&
+                                                                                        estOrigineEntreprise &&
+                                                                                        !estLu
+                                                                                    ) {
+                                                                                        handleMarquerLu(doc.id);
+                                                                                    }
+                                                                                }}
+                                                                                className="inline-flex items-center gap-1.5 font-semibold text-orange-600 hover:underline"
+                                                                            >
+                                                                                <FileCheck size={13} />
+                                                                                <span>
+                                                                                    {docsFournis.length > 1
+                                                                                        ? `Pièce #${idx + 1}`
+                                                                                        : 'Consulter'}
+                                                                                </span>
+                                                                                <ExternalLink size={11} />
+                                                                            </a>
+
+                                                                            {/* Statut Lu / Approuvé pour les documents entreprise */}
+                                                                            {estOrigineEntreprise && (
+                                                                                <>
+                                                                                    {estApprouve ? (
+                                                                                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                                                                                            <ShieldCheck size={12} />
+                                                                                            Approuvé le {formatDateHeure(doc.date_approbation)}
+                                                                                        </span>
+                                                                                    ) : estLu ? (
+                                                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800 bg-sky-100 px-2 py-0.5 rounded-full">
+                                                                                            Lu le {formatDateHeure(doc.date_lecture)} — À approuver
+                                                                                        </span>
+                                                                                    ) : (
+                                                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                                                                                            Non lu
+                                                                                        </span>
+                                                                                    )}
+
+                                                                                    {permissions.peutLireEtApprouver && !estLu && (
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            disabled={actionDocId === doc.id}
+                                                                                            onClick={() => handleMarquerLu(doc.id)}
+                                                                                            className="text-[11px] font-bold text-[#004B87] hover:underline"
+                                                                                        >
+                                                                                            Marquer comme lu
+                                                                                        </button>
+                                                                                    )}
+
+                                                                                    {permissions.peutLireEtApprouver &&
+                                                                                        estLu &&
+                                                                                        !estApprouve && (
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                disabled={actionDocId === doc.id}
+                                                                                                onClick={() => handleApprouver(doc.id)}
+                                                                                                className="px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 disabled:opacity-50"
+                                                                                            >
+                                                                                                Approuver
+                                                                                            </button>
+                                                                                        )}
+                                                                                </>
                                                                             )}
-                                                                    </div>
-                                                                ))}
+
+                                                                            {permissions.peutModifierExistantsRh &&
+                                                                                estOrigineCollaborateur && (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => ouvrirEditionRh(doc)}
+                                                                                        className="ml-1 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-900 border-l border-sky-200 pl-1.5"
+                                                                                        title="Modifier ce fichier importé par le collaborateur"
+                                                                                    >
+                                                                                        <Pencil size={11} />
+                                                                                        <span>Modifier</span>
+                                                                                    </button>
+                                                                                )}
+                                                                        </div>
+                                                                    );
+                                                                })}
                                                             </div>
 
                                                             {/* Formulaire inline de modification d'un document collaborateur par le RH */}
@@ -389,7 +493,7 @@ export default function DossierDocuments({
                                                     )}
                                                 </div>
 
-                                                {/* Actions : uniquement pour les pièces restantes côté collaborateur, ou génération côté RH */}
+                                                {/* Actions : upload collaborateur ou génération RH */}
                                                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                                                     {permissions.peutUploaderNouveauxCollaborateur &&
                                                         estOrigineCollaborateur &&

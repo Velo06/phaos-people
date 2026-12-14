@@ -185,7 +185,7 @@ export default function PointsSupportsTab({ etapeCourante }) {
                                     <button
                                         type="button"
                                         onClick={() => setAjoutSupportDocId(ajoutSupportDocId === doc.id ? null : doc.id)}
-                                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#004B87] hover:underline"
+                                        className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:underline"
                                     >
                                         <Plus size={13} /> Support
                                     </button>
@@ -276,7 +276,7 @@ export default function PointsSupportsTab({ etapeCourante }) {
                                             href={url}
                                             target="_blank"
                                             rel="noreferrer"
-                                            className="inline-flex items-center gap-1 font-semibold text-[#004B87] hover:underline"
+                                            className="inline-flex items-center gap-1 font-semibold text-orange-600 hover:underline"
                                         >
                                             {estLien ? <Link2 size={13} /> : <Upload size={13} />}
                                             <span>

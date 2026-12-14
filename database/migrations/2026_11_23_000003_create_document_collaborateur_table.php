@@ -19,6 +19,8 @@ return new class extends Migration
             $table->string('chemin_fichier', 255)->nullable();
             $table->timestamp('date_soumission')->useCurrent();
             $table->text('observation')->nullable();
+            $table->timestamp('date_lecture')->nullable();
+            $table->timestamp('date_approbation')->nullable();
 
             // Un seul document actif par type pour un collaborateur donné
             $table->unique(['id_personnel', 'id_type_document']);

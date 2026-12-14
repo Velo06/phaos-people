@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\EtapeOnboarding;
+use App\Models\SupportDoc;
 use App\Models\OnboardingCollaborateur;
 use App\Models\QuestionQuizz;
 use App\Models\ReponseQuizz;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\Storage;
 
 class OnboardingController extends Controller
 {
@@ -67,10 +69,20 @@ class OnboardingController extends Controller
                 'id' => $doc->id,
                 'titre' => $doc->typeDoc?->titre ?? 'Point',
                 'description' => $doc->typeDoc?->description ?? '',
-                'supports' => $doc->supports->map(fn ($s) => [
-                    'id' => $s->id,
-                    'support' => $s->support,
-                ])->values(),
+                'supports' => $doc->supports->map(function ($s) {
+                    $raw = (string) ($s->support ?? '');
+                    $estUrl = str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://');
+                    $nomFichier = $estUrl
+                        ? 'Lien externe'
+                        : basename(parse_url($raw, PHP_URL_PATH) ?: $raw);
+
+                    return [
+                        'id' => $s->id,
+                        'support' => $raw,
+                        'est_url' => $estUrl,
+                        'nom_fichier' => $nomFichier ?: "Support #{$s->id}",
+                    ];
+                })->values(),
             ];
         })->values();
 
@@ -228,5 +240,34 @@ class OnboardingController extends Controller
         'error',
         "Note obtenue : {$noteSur10}/10 (moyenne requise : {$etape->moyenne_debloquee}/10). Les questions expirées valent 0 point. Veuillez repasser le quizz."
     );
+}
+
+    public function telechargerSupport(int $supportId)
+{
+    $user = auth()->user();
+    if (!$user?->id_personnel) {
+        abort(403);
+    }
+
+    // Adaptez le modèle/table selon votre nom de classe pour `supports` (ex. SupportDocumentOnboarding)
+    $support = \App\Models\SupportDoc::findOrFail($supportId);
+    $chemin = trim((string) ($support->support ?? ''));
+
+    if ($chemin === '' || str_starts_with($chemin, 'http://') || str_starts_with($chemin, 'https://')) {
+        abort(404, 'Ce support n’est pas un fichier téléchargeable.');
+    }
+
+    // Nettoie un éventuel préfixe "storage/" ou "/storage/"
+    $cheminRelatif = preg_replace('#^/?storage/#', '', $chemin);
+
+    $disk = Storage::disk('public')->exists($cheminRelatif)
+        ? 'public'
+        : (Storage::disk('local')->exists($cheminRelatif) ? 'local' : null);
+
+    if ($disk === null) {
+        abort(404, 'Fichier introuvable sur le serveur.');
+    }
+
+    return Storage::disk($disk)->download($cheminRelatif, basename($cheminRelatif));
 }
 }

@@ -23,7 +23,7 @@ const Header = React.memo(({ authUser }) => {
     }, []);
 
     return (
-        <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-10 shadow-xs">
+        <header className="fixed top-0 left-64 right-0 h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between z-20 shadow-xs">
 
             {/* Titre dynamique / Fil d'Ariane */}
             <div className="flex items-center gap-2">
@@ -55,7 +55,7 @@ const Header = React.memo(({ authUser }) => {
                         aria-label="Ouvrir le menu utilisateur"
                         className="flex items-center gap-2 p-1 rounded-full border border-slate-200 hover:border-sky-500 focus:outline-none transition-all"
                     >
-                        <div className="w-8 h-8 rounded-full bg-[#004B87] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                        <div className="w-8 h-8 rounded-full bg-[#EA580C] text-white flex items-center justify-center font-bold text-xs shadow-xs">
                             {personnel?.prenom?.[0] || 'U'}
                         </div>
                     </button>

@@ -114,56 +114,117 @@ class DossierCollaborateurController extends Controller
      * Consultation et gestion du dossier numérique d'un collaborateur
      */
     public function show($idPersonnel)
-    {
-        $idPersonnel = (int) $idPersonnel;
-        $user = auth()->user();
+{
+    $idPersonnel = (int) $idPersonnel;
+    $user = auth()->user();
 
-        $this->autoriserConsultation($user, $idPersonnel);
+    $this->autoriserConsultation($user, $idPersonnel);
 
-        $personnel = Personnel::with(['posteActuel', 'departement', 'documents.typeDocument'])
-            ->findOrFail($idPersonnel);
+    $personnel = Personnel::with(['posteActuel', 'departement', 'documents.typeDocument'])
+        ->findOrFail($idPersonnel);
 
-        $toutesCategories = CategorieDocument::with(['typesDocument' => function ($query) {
-            $query->orderBy('id');
-        }])->orderBy('id')->get();
+    $toutesCategories = CategorieDocument::with(['typesDocument' => function ($query) {
+        $query->orderBy('id');
+    }])->orderBy('id')->get();
 
-        $documentsExistants = $personnel->documents->groupBy('id_type_document');
+    $documentsExistants = $personnel->documents->groupBy('id_type_document');
 
-        $estProprietaire = (int) ($user->id_personnel ?? 0) === $idPersonnel;
-        $estRh = $this->estRh($user);
+    $estProprietaire = (int) ($user->id_personnel ?? 0) === $idPersonnel;
+    $estRh = $this->estRh($user);
 
-        $completude = $this->calculerCompletude($personnel);
+    $completude = $this->calculerCompletude($personnel);
 
-        // Le RH voit toutes les catégories/types ; le collaborateur voit uniquement ses documents ('collaborateur')
-        $categoriesFiltrees = $estRh
-            ? $toutesCategories->filter(fn ($cat) => $cat->typesDocument->isNotEmpty())->values()
-            : $toutesCategories
-                ->map(function ($cat) {
-                    $catClone = clone $cat;
-                    $catClone->setRelation(
-                        'typesDocument',
-                        $cat->typesDocument
-                            ->filter(fn ($doc) => strtolower(trim((string) $doc->origine)) === 'collaborateur')
-                            ->values()
-                    );
-                    return $catClone;
-                })
-                ->filter(fn ($cat) => $cat->typesDocument->isNotEmpty())
-                ->values();
+    // Le RH voit tout ; le collaborateur voit ses types 'collaborateur' + les types 'entreprise' déjà générés pour lui
+    $categoriesFiltrees = $estRh
+        ? $toutesCategories->filter(fn ($cat) => $cat->typesDocument->isNotEmpty())->values()
+        : $toutesCategories
+            ->map(function ($cat) use ($documentsExistants) {
+                $catClone = clone $cat;
+                $catClone->setRelation(
+                    'typesDocument',
+                    $cat->typesDocument
+                        ->filter(function ($typeDoc) use ($documentsExistants) {
+                            $origine = strtolower(trim((string) $typeDoc->origine));
+                            if ($origine === 'collaborateur') {
+                                return true;
+                            }
+                            if ($origine === 'entreprise') {
+                                return $documentsExistants->has($typeDoc->id)
+                                    && $documentsExistants->get($typeDoc->id)->isNotEmpty();
+                            }
+                            return false;
+                        })
+                        ->values()
+                );
+                return $catClone;
+            })
+            ->filter(fn ($cat) => $cat->typesDocument->isNotEmpty())
+            ->values();
 
-        return Inertia::render('Collaborateurs/DossierDocuments', [
-            'personnel' => $personnel,
-            'categories' => $categoriesFiltrees,
-            'documentsExistants' => $documentsExistants,
-            'completude' => $completude,
-            'permissions' => [
-                'peutUploaderNouveauxCollaborateur' => $estProprietaire,
-                'peutModifierExistantsRh' => $estRh && !$estProprietaire,
-                'peutGenererEntreprise' => $estRh,
-                'estRh' => $estRh,
-            ],
+    return Inertia::render('Collaborateurs/DossierDocuments', [
+        'personnel' => $personnel,
+        'categories' => $categoriesFiltrees,
+        'documentsExistants' => $documentsExistants,
+        'completude' => $completude,
+        'permissions' => [
+            'peutUploaderNouveauxCollaborateur' => $estProprietaire || $estRh,
+            'peutModifierExistantsRh' => $estRh,
+            'peutGenererEntreprise' => $estRh,
+            'peutLireEtApprouver' => $estProprietaire,
+            'estRh' => $estRh,
+        ],
+    ]);
+}
+
+public function marquerLu($idPersonnel, $idDocument)
+{
+    $idPersonnel = (int) $idPersonnel;
+    $idDocument = (int) $idDocument;
+    $user = auth()->user();
+
+    abort_if((int) ($user->id_personnel ?? 0) !== $idPersonnel && !$this->estRh($user), 403);
+
+    $document = DocumentCollaborateur::where('id', $idDocument)
+        ->where('id_personnel', $idPersonnel)
+        ->firstOrFail();
+
+    if (is_null($document->date_lecture)) {
+        $document->update([
+            'date_lecture' => now(),
         ]);
     }
+
+    return back()->with('success', 'Document marqué comme lu.');
+}
+
+public function approuver($idPersonnel, $idDocument)
+{
+    $idPersonnel = (int) $idPersonnel;
+    $idDocument = (int) $idDocument;
+    $user = auth()->user();
+
+    abort_if((int) ($user->id_personnel ?? 0) !== $idPersonnel, 403);
+
+    $document = DocumentCollaborateur::where('id', $idDocument)
+        ->where('id_personnel', $idPersonnel)
+        ->firstOrFail();
+
+    if (is_null($document->date_lecture)) {
+        return back()->withErrors([
+            'approbation' => 'Vous devez d\'abord consulter et marquer le document comme lu avant de l\'approuver.',
+        ]);
+    }
+
+    if (!is_null($document->date_approbation)) {
+        return back()->with('success', 'Ce document est déjà approuvé.');
+    }
+
+    $document->update([
+        'date_approbation' => now(),
+    ]);
+
+    return back()->with('success', 'Document approuvé avec succès.');
+}
 
     /**
      * Collaborateur : ajoute UNIQUEMENT les documents 'collaborateur' non encore enregistrés

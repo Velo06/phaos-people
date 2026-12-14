@@ -14,23 +14,33 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use App\Services\ParametresCongesService;
 
 class AbsenceController extends Controller
 {
     private const STATUTS_EN_COURS = ['EN_ATTENTE', 'EN_COURS'];
     private const STATUTS_CLOTURES = ['VALIDE', 'REFUSE'];
 
+    public function __construct(private readonly ParametresCongesService $parametresConges)
+    {
+    }
+
     public function create()
     {
         $user = auth()->user();
         $anneeCourante = now()->year;
+        $params = $this->parametresConges->lire();
 
-        // Récupérer ou initialiser le solde de l'année en cours
         $solde = SoldeConge::where('id_personnel', $user->id_personnel)
             ->where('annee', $anneeCourante)
             ->first();
 
         $soldeRestant = $solde ? $solde->solde_restant : 0;
+
+        $personnel = Personnel::find($user->id_personnel);
+        $eligibilite = $personnel
+            ? $this->parametresConges->verifierAncienneteConge($personnel, now())
+            : ['eligible' => false, 'date_ouverture' => null, 'mois_requis' => $params['anciennete_minimale_mois']];
 
         return Inertia::render('Conges/DemandeAbsence', [
             'typesAbsence' => TypeAbsence::all(),
@@ -39,162 +49,173 @@ class AbsenceController extends Controller
                 ->where('statut', 'actif')
                 ->select('id', 'nom', 'prenom')
                 ->get(),
-            'reglesDelais' => config('conges.delais_prevenance'),
+            'reglesDelais' => $params['delais_prevenance'],
             'soldeRestant' => $soldeRestant,
+            'eligibiliteConge' => $eligibilite,
         ]);
     }
 
     public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'id_type_absence' => 'required|exists:type_absence,id',
-            'id_type_permission' => 'nullable|exists:type_permission,id',
-            'date_debut' => 'required|date',
-            'date_fin' => 'nullable|date|after_or_equal:date_debut',
-            'heure_debut' => 'nullable|date_format:H:i',
-            'heure_fin' => 'nullable|date_format:H:i|after:heure_debut',
-            'id_interim' => 'nullable|exists:personnel,id',
-            'passation' => 'nullable|string|max:2000',
-            'motif' => 'nullable|string|max:2000',
-            'piece_jointe' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-        ]);
+{
+    $validated = $request->validate([
+        'id_type_absence' => 'required|exists:type_absence,id',
+        'id_type_permission' => 'nullable|exists:type_permission,id',
+        'date_debut' => 'required|date',
+        'date_fin' => 'nullable|date|after_or_equal:date_debut',
+        'heure_debut' => 'nullable|date_format:H:i',
+        'heure_fin' => 'nullable|date_format:H:i|after:heure_debut',
+        'id_interim' => 'nullable|exists:personnel,id',
+        'passation' => 'nullable|string|max:2000',
+        'motif' => 'nullable|string|max:2000',
+        'piece_jointe' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+    ]);
 
-        $utilisateur = auth()->user(); // App\Models\Utilisateur
-        $demandeur = Personnel::with('utilisateur.role')->findOrFail($utilisateur->id_personnel);
-        $typeAbsence = TypeAbsence::findOrFail((int) $validated['id_type_absence']);
+    $utilisateur = auth()->user(); // App\Models\Utilisateur
+    $demandeur = Personnel::with('utilisateur.role')->findOrFail($utilisateur->id_personnel);
+    $typeAbsence = TypeAbsence::findOrFail((int) $validated['id_type_absence']);
 
-        $debut = Carbon::parse($validated['date_debut'])->startOfDay();
-        $fin = !empty($validated['date_fin'])
-            ? Carbon::parse($validated['date_fin'])->startOfDay()
-            : $debut->copy();
+    $debut = Carbon::parse($validated['date_debut'])->startOfDay();
+    $fin = !empty($validated['date_fin'])
+        ? Carbon::parse($validated['date_fin'])->startOfDay()
+        : $debut->copy();
 
-        $joursDemandes = (float) ($debut->diffInDays($fin) + 1);
-        $estConge = strtoupper((string) $typeAbsence->code) === 'CONGE';
+    $joursDemandes = (float) ($debut->diffInDays($fin) + 1);
+    $estConge = strtoupper((string) $typeAbsence->code) === 'CONGE';
 
-        // 1. Vérification du délai de prévenance (paramétré sur type_absence ou fallback 2 jours)
+    // 1. Délai de prévenance (tranches dynamiques du JSON pour CONGE, sinon paramètre sur type_absence)
+    if ($estConge) {
+        $delaiMinJours = $this->parametresConges->delaiPrevenanceRequis($joursDemandes);
+    } else {
         $delaiMinJours = (int) ($typeAbsence->delai_prevenance_jours ?? $typeAbsence->delai_min_jours ?? 2);
-        $joursAvantDebut = Carbon::today()->startOfDay()->diffInDays($debut, false);
-        $horsDelai = $delaiMinJours > 0 && $joursAvantDebut < $delaiMinJours;
+    }
 
-        // 2. Collecte des règles de gestion non respectées (utilisées si aucune étape n'est applicable)
-        $motifsRefusAuto = [];
+    $joursAvantDebut = Carbon::today()->startOfDay()->diffInDays($debut, false);
+    $horsDelai = $delaiMinJours > 0 && $joursAvantDebut < $delaiMinJours;
 
-        if ($horsDelai) {
-            $motifsRefusAuto[] = "délai de prévenance non respecté (soumise {$joursAvantDebut} jour(s) avant le début au lieu de {$delaiMinJours} jour(s) requis)";
+    // 2. Collecte des règles de gestion non respectées (utilisées si aucune étape n'est applicable)
+    $motifsRefusAuto = [];
+
+    if ($horsDelai) {
+        $motifsRefusAuto[] = "délai de prévenance non respecté (soumise {$joursAvantDebut} jour(s) avant le début au lieu de {$delaiMinJours} jour(s) requis)";
+    }
+
+    if ($estConge) {
+        $eligibilite = $this->parametresConges->verifierAncienneteConge($demandeur, $debut);
+        if (!$eligibilite['eligible']) {
+            $dateOuvertureFr = $eligibilite['date_ouverture']
+                ? Carbon::parse($eligibilite['date_ouverture'])->format('d/m/Y')
+                : 'non définie';
+            $motifsRefusAuto[] = "ancienneté insuffisante ({$eligibilite['mois_requis']} mois requis, ouverture des droits le {$dateOuvertureFr})";
         }
 
-        if ($estConge) {
-            $soldeCheck = SoldeConge::where('id_personnel', $demandeur->id)
+        $soldeCheck = SoldeConge::where('id_personnel', $demandeur->id)
+            ->where('annee', $debut->year)
+            ->first();
+
+        $soldeDisponible = $soldeCheck
+            ? ((float) $soldeCheck->solde_acquis + (float) $soldeCheck->reliquat_precedent - (float) $soldeCheck->solde_pris)
+            : 0.0;
+
+        if ($joursDemandes > $soldeDisponible) {
+            $motifsRefusAuto[] = "solde de congés insuffisant ({$joursDemandes} j demandé(s) pour {$soldeDisponible} j disponible(s))";
+        }
+    }
+
+    // 3. Recherche de la première étape applicable du circuit ABSENCE
+    $premiereEtape = CircuitValidation::prochaineEtapeApplicable('ABSENCE', $demandeur, 0);
+
+    if ($premiereEtape === null) {
+        $reglesRespectees = empty($motifsRefusAuto);
+        $codeStatut = $reglesRespectees ? 'VALIDE' : 'REFUSE';
+        $estAutoValide = $reglesRespectees;
+
+        $commentaireInit = $reglesRespectees
+            ? 'Demande auto-validée (aucune étape de validation supérieure applicable et règles de gestion respectées).'
+            : 'Demande auto-refusée : ' . implode(' ; ', $motifsRefusAuto) . '.';
+    } else {
+        $codeStatut = 'EN_ATTENTE';
+        $estAutoValide = false;
+        $commentaireInit = $horsDelai
+            ? "Demande soumise hors délai de prévenance ({$joursAvantDebut} j avant le début au lieu de {$delaiMinJours} j)."
+            : null;
+    }
+
+    $statutInitial = StatutAbsence::where('code', $codeStatut)->firstOrFail();
+
+    DB::transaction(function () use (
+        $request,
+        $validated,
+        $demandeur,
+        $typeAbsence,
+        $estConge,
+        $debut,
+        $fin,
+        $joursDemandes,
+        $horsDelai,
+        $premiereEtape,
+        $estAutoValide,
+        $statutInitial,
+        $commentaireInit
+    ) {
+        $cheminPj = null;
+        if ($request->hasFile('piece_jointe')) {
+            $cheminPj = $request->file('piece_jointe')->store('justificatifs_absences', 'public');
+        }
+
+        $demande = DemandeAbsence::create([
+            'id_personnel' => $demandeur->id,
+            'id_type_absence' => $typeAbsence->id,
+            'id_type_permission' => $validated['id_type_permission'] ?? null,
+            'date_debut' => $debut->toDateString(),
+            'date_fin' => $fin->toDateString(),
+            'heure_debut' => $validated['heure_debut'] ?? null,
+            'heure_fin' => $validated['heure_fin'] ?? null,
+            'hors_delai' => $horsDelai,
+            'id_interim' => $validated['id_interim'] ?? null,
+            'passation' => $validated['passation'] ?? null,
+            'id_statut' => $statutInitial->id,
+            'etape_circuit_courant' => $premiereEtape?->id,
+            'motif' => $validated['motif'] ?? null,
+            'piece_jointe' => $cheminPj,
+        ]);
+
+        DB::table('historique_statut_demande_absence')->insert([
+            'id_demande' => $demande->id,
+            'id_statut' => $statutInitial->id,
+            'etape_circuit_courant' => $premiereEtape?->id,
+            'date_heure' => now(),
+            'id_responsable' => $premiereEtape === null ? $demandeur->id : null,
+            'commentaire' => $commentaireInit,
+        ]);
+
+        if ($estAutoValide && $estConge) {
+            $solde = SoldeConge::lockForUpdate()
+                ->where('id_personnel', $demandeur->id)
                 ->where('annee', $debut->year)
                 ->first();
 
-            $soldeDisponible = $soldeCheck
-                ? ((float) $soldeCheck->solde_acquis + (float) $soldeCheck->reliquat_precedent - (float) $soldeCheck->solde_pris)
-                : 0.0;
-
-            if ($joursDemandes > $soldeDisponible) {
-                $motifsRefusAuto[] = "solde de congés insuffisant ({$joursDemandes} j demandé(s) pour {$soldeDisponible} j disponible(s))";
+            if ($solde) {
+                $solde->increment('solde_pris', $joursDemandes);
             }
         }
+    });
 
-        // 3. Recherche de la première étape applicable du circuit ABSENCE
-        $premiereEtape = CircuitValidation::prochaineEtapeApplicable('ABSENCE', $demandeur, 0);
-
-        if ($premiereEtape === null) {
-            // Aucune étape applicable après les sauts :
-            // auto-validation si toutes les règles sont respectées, sinon auto-refus motivé
-            $reglesRespectees = empty($motifsRefusAuto);
-            $codeStatut = $reglesRespectees ? 'VALIDE' : 'REFUSE';
-            $estAutoValide = $reglesRespectees;
-
-            $commentaireInit = $reglesRespectees
-                ? 'Demande auto-validée (aucune étape de validation supérieure applicable et règles de gestion respectées).'
-                : 'Demande auto-refusée : ' . implode(' ; ', $motifsRefusAuto) . '.';
-        } else {
-            $codeStatut = 'EN_ATTENTE';
-            $estAutoValide = false;
-            $commentaireInit = $horsDelai
-                ? "Demande soumise hors délai de prévenance ({$joursAvantDebut} j avant le début au lieu de {$delaiMinJours} j)."
-                : null;
-        }
-
-        $statutInitial = StatutAbsence::where('code', $codeStatut)->firstOrFail();
-
-        DB::transaction(function () use (
-            $request,
-            $validated,
-            $demandeur,
-            $typeAbsence,
-            $estConge,
-            $debut,
-            $fin,
-            $joursDemandes,
-            $horsDelai,
-            $premiereEtape,
-            $estAutoValide,
-            $statutInitial,
-            $commentaireInit
-        ) {
-            $cheminPj = null;
-            if ($request->hasFile('piece_jointe')) {
-                $cheminPj = $request->file('piece_jointe')->store('justificatifs_absences', 'public');
-            }
-
-            $demande = DemandeAbsence::create([
-                'id_personnel' => $demandeur->id,
-                'id_type_absence' => $typeAbsence->id,
-                'id_type_permission' => $validated['id_type_permission'] ?? null,
-                'date_debut' => $debut->toDateString(),
-                'date_fin' => $fin->toDateString(),
-                'heure_debut' => $validated['heure_debut'] ?? null,
-                'heure_fin' => $validated['heure_fin'] ?? null,
-                'hors_delai' => $horsDelai,
-                'id_interim' => $validated['id_interim'] ?? null,
-                'passation' => $validated['passation'] ?? null,
-                'id_statut' => $statutInitial->id,
-                'etape_circuit_courant' => $premiereEtape?->id, // Option A : null si auto-validée ou auto-refusée
-                'motif' => $validated['motif'] ?? null,
-                'piece_jointe' => $cheminPj,
-            ]);
-
-            DB::table('historique_statut_demande_absence')->insert([
-                'id_demande' => $demande->id,
-                'id_statut' => $statutInitial->id,
-                'etape_circuit_courant' => $premiereEtape?->id,
-                'date_heure' => now(),
-                'id_responsable' => $premiereEtape === null ? $demandeur->id : null,
-                'commentaire' => $commentaireInit,
-            ]);
-
-            // Déduction du solde uniquement si auto-validée et type = CONGE
-            if ($estAutoValide && $estConge) {
-                $solde = SoldeConge::lockForUpdate()
-                    ->where('id_personnel', $demandeur->id)
-                    ->where('annee', $debut->year)
-                    ->first();
-
-                if ($solde) {
-                    $solde->increment('solde_pris', $joursDemandes);
-                }
-            }
-        });
-
-        if ($premiereEtape === null) {
-            if ($estAutoValide) {
-                return redirect()
-                    ->route('absences.historique')
-                    ->with('success', 'Votre demande a été validée automatiquement et votre solde a été mis à jour.');
-            }
-
+    if ($premiereEtape === null) {
+        if ($estAutoValide) {
             return redirect()
                 ->route('absences.historique')
-                ->with('error', $commentaireInit);
+                ->with('success', 'Votre demande a été validée automatiquement et votre solde a été mis à jour.');
         }
 
         return redirect()
-            ->route('absences.en-cours')
-            ->with('success', 'Votre demande d\'absence a bien été soumise.');
+            ->route('absences.historique')
+            ->with('error', $commentaireInit);
     }
+
+    return redirect()
+        ->route('absences.en-cours')
+        ->with('success', 'Votre demande d\'absence a bien été soumise.');
+}
 
     private function calculerNombreJours(DemandeAbsence $demande): float
     {

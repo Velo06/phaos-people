@@ -130,7 +130,7 @@ export default function QuizzTab({ etapeCourante }) {
                         <button
                             type="button"
                             onClick={ajouterChoixReponse}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[#004B87] hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline"
                         >
                             <Plus size={13} /> Ajouter un choix
                         </button>
@@ -188,7 +188,7 @@ export default function QuizzTab({ etapeCourante }) {
                                 <span className="text-sm font-bold text-slate-800">
                                     {qIdx + 1}. {q.question}
                                 </span>
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-[#004B87]">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-orange-600">
                                     <Clock size={12} /> {q.duree_secondes}s
                                 </span>
                             </div>

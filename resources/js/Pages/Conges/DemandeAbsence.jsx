@@ -1,9 +1,17 @@
 import React, { useMemo } from 'react';
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm, usePage, Link } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
-export default function DemandeAbsence({ typesAbsence, typesPermission, collegues, reglesDelais, soldeRestant = 0 }) {
+export default function DemandeAbsence({
+    typesAbsence,
+    typesPermission,
+    collegues,
+    reglesDelais,
+    soldeRestant = 0,
+    eligibiliteConge = { eligible: true, date_ouverture: null, mois_requis: 12 },
+}) {
     const { flash } = usePage().props;
 
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -34,7 +42,15 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
     const isRegularisation = selectedType?.code === 'REGULARISATION';
     const isBanqueHeure = isPermission && selectedPermission?.code === 'BANQUE_HEURE';
 
-    // Calcul dynamique de la durée et vérification du délai côté client
+    const ancienneteInsuffisante = useMemo(() => {
+        if (!isConge) return false;
+        if (eligibiliteConge?.eligible === false) return true;
+        if (data.date_debut && eligibiliteConge?.date_ouverture) {
+            return data.date_debut < eligibiliteConge.date_ouverture;
+        }
+        return false;
+    }, [isConge, eligibiliteConge, data.date_debut]);
+
     const { nbJours, delaiDepasse, soldeInsuffisant } = useMemo(() => {
         if (!data.date_debut || !data.date_fin || data.date_fin < data.date_debut) {
             return { nbJours: 0, delaiDepasse: false, soldeInsuffisant: false };
@@ -70,16 +86,15 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
         };
     }, [data.date_debut, data.date_fin, isConge, reglesDelais, soldeRestant]);
 
-    // Validation globale du formulaire pour activer/désactiver le bouton
     const isFormValid = useMemo(() => {
-        if(!isBanqueHeure) {
+        if (!isBanqueHeure) {
             if (!data.id_type_absence || !data.date_debut || !data.date_fin) return false;
             if (data.date_fin < data.date_debut) return false;
         } else {
             if (!data.id_type_absence || !data.date_debut) return false;
         }
 
-        if (isConge &&  soldeInsuffisant) return false;
+        if (isConge && (soldeInsuffisant || ancienneteInsuffisante)) return false;
 
         if (isPermission) {
             if (!data.id_type_permission || !data.motif?.trim() || !data.piece_jointe) return false;
@@ -93,7 +108,7 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
         }
 
         return true;
-    }, [data, isConge, isPermission, isRegularisation, isBanqueHeure, soldeInsuffisant]);
+    }, [data, isConge, isPermission, isRegularisation, isBanqueHeure, soldeInsuffisant, ancienneteInsuffisante]);
 
     const submit = (e) => {
         e.preventDefault();
@@ -108,9 +123,14 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
     return (
         <AuthenticatedLayout>
             <Head title="Demande d'Absence / Congé - PHAOS PEOPLE" />
-
+            <Link
+                href={route('absences.en-cours')}
+                className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
+            >
+                <ArrowLeft size={13} />
+                <span>Retour</span>
+            </Link>
             <div className="max-w-3xl mx-auto space-y-6 pb-12">
-                {/* En-tête + Solde de congés */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-4">
                     <div>
                         <h1 className="text-xl font-bold text-phaos-navy">Nouvelle Demande d'Absence</h1>
@@ -131,34 +151,28 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                     </div>
                 )}
 
-                {/* Alerte si solde insuffisant */}
+                {ancienneteInsuffisante && (
+                    <div className="p-4 bg-red-50 border border-red-300 text-red-800 rounded-lg text-sm font-semibold">
+                        Prise de congé impossible : une ancienneté minimale de {eligibiliteConge?.mois_requis ?? 12} mois est requise
+                        {eligibiliteConge?.date_ouverture
+                            ? ` (ouverture des droits à partir du ${eligibiliteConge.date_ouverture})`
+                            : ''}.
+                    </div>
+                )}
+
                 {soldeInsuffisant && (
                     <div className="p-4 bg-amber-50 border border-amber-300 text-amber-800 rounded-lg text-sm font-semibold">
                         Solde insuffisant : vous demandez {nbJours} jour(s) alors que votre solde est de {soldeRestant} jour(s).
                     </div>
                 )}
 
-                {/* Avertissement non bloquant si délai dépassé */}
                 {isConge && delaiDepasse && (
                     <div className="p-4 bg-amber-50 border border-amber-300 text-amber-900 rounded-lg text-xs font-medium">
                         <strong>Attention — Délai de prévenance dépassé :</strong> vous pouvez tout de même soumettre votre demande, mais elle sera marquée comme <strong>« En retard »</strong> auprès de votre supérieur hiérarchique.
                     </div>
                 )}
 
-                {/* Rappel des délais de prévenance */}
-                {/* {isConge && (
-                    <div className="p-4 bg-sky-50 border border-sky-200 rounded-lg text-xs text-sky-900 space-y-1">
-                        <div className="font-bold uppercase tracking-wider text-sky-700">Règles de délai de prévenance (Congés) :</div>
-                        <ul className="list-disc pl-4 space-y-0.5">
-                            {reglesDelais?.map((r, idx) => (
-                                <li key={idx}>{r.label}</li>
-                            ))}
-                        </ul>
-                    </div>
-                )} */}
-
                 <form onSubmit={submit} className="phaos-card space-y-5">
-                    {/* Type d'absence */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="phaos-label">Type d'absence *</label>
@@ -205,7 +219,6 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                         )}
                     </div>
 
-                    {/* Dates début et fin */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="phaos-label">Date de début *</label>
@@ -239,7 +252,6 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                         )}
                     </div>
 
-                    {/* Heures début et fin si Banque d'heure */}
                     {isBanqueHeure && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 bg-amber-50/60 border border-amber-200 rounded-lg">
                             <div>
@@ -268,7 +280,6 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                         </div>
                     )}
 
-                    {/* Intérim & Passation */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="phaos-label">
@@ -304,7 +315,6 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                         </div>
                     </div>
 
-                    {/* Motif */}
                     {!isConge && (
                         <div>
                             <label className="phaos-label">Motif détaillé *</label>
@@ -320,7 +330,6 @@ export default function DemandeAbsence({ typesAbsence, typesPermission, collegue
                         </div>
                     )}
 
-                    {/* Pièce justificative */}
                     {!isConge && (
                         <div>
                             <label className="phaos-label">Pièce justificative (PDF, JPG, PNG - max 5 Mo) *</label>

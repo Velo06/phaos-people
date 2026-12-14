@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, usePage, Link } from '@inertiajs/react';
 import {
     Calendar as CalendarIcon,
     ChevronLeft,
     ChevronRight,
     UserCheck,
+    ArrowLeft
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
@@ -119,7 +120,13 @@ export default function CalendrierAbsences({
     return (
         <AuthenticatedLayout user={auth?.user}>
             <Head title="Calendrier des Absences Validées - PHAOS PEOPLE" />
-
+            <Link
+                href={route('absences.en-cours')}
+                className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
+            >
+                <ArrowLeft size={13} />
+                <span>Retour</span>
+            </Link>
             <div className="max-w-7xl mx-auto space-y-6 pb-12">
                 {/* En-tête */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-4">
@@ -191,7 +198,7 @@ export default function CalendrierAbsences({
                             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" />
                             Mes absences validées
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-[#004B87]">
+                        <span className="inline-flex items-center gap-1.5 text-orange-600">
                             <span className="w-2.5 h-2.5 rounded-full bg-sky-600 inline-block" />
                             Collègues (validées)
                         </span>
@@ -255,7 +262,7 @@ export default function CalendrierAbsences({
                                                     className={`truncate px-1.5 py-0.5 rounded text-[10px] font-semibold ${
                                                         ev.est_moi
                                                             ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                                            : 'bg-sky-100 text-[#004B87] border border-sky-200'
+                                                            : 'bg-sky-100 text-orange-600 border border-sky-200'
                                                     }`}
                                                     title={`${ev.collaborateur} — ${ev.type_absence}`}
                                                 >
@@ -308,7 +315,7 @@ export default function CalendrierAbsences({
                                             </span>
                                         </div>
 
-                                        <div className="font-semibold text-[#004B87]">
+                                        <div className="font-semibold text-orange-600">
                                             {ev.type_absence}
                                             {ev.type_permission ? ` — ${ev.type_permission}` : ''}
                                         </div>

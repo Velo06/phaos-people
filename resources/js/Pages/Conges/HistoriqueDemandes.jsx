@@ -1,11 +1,12 @@
 import React from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle,
     Calendar,
     CheckCircle2,
     ExternalLink,
     XCircle,
+    ArrowLeft
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
@@ -14,7 +15,13 @@ export default function HistoriqueDemandes({ demandes = [] }) {
     return (
         <AuthenticatedLayout>
             <Head title="Historique de mes Absences - PHAOS PEOPLE" />
-
+            <Link
+                href={route('absences.en-cours')}
+                className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
+            >
+                <ArrowLeft size={13} />
+                <span>Retour</span>
+            </Link>
             <div className="max-w-7xl mx-auto space-y-6 pb-12">
                 {/* En-tête */}
                 <div className="border-b border-slate-200 pb-4">
@@ -72,7 +79,7 @@ export default function HistoriqueDemandes({ demandes = [] }) {
                                                         href={`/storage/${d.piece_jointe.replace(/^\/+/, '')}`}
                                                         target="_blank"
                                                         rel="noreferrer"
-                                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#004B87] hover:underline"
+                                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:underline"
                                                     >
                                                         <span>Justificatif</span>
                                                         <ExternalLink size={11} />

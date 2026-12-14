@@ -15,21 +15,27 @@ use App\Http\Controllers\RhOnboardingController;
 use App\Http\Controllers\ParametrageDocumentController;
 use App\Http\Controllers\EquipeController;
 use App\Http\Controllers\Admin\CircuitValidationController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\RhDashboardController;
+use App\Http\Controllers\DirectionDashboardController;
+use App\Http\Controllers\RhCollaborateurDetailController;
+use App\Http\Controllers\ParametrageCongesController;
+use App\Http\Controllers\ImportCollaborateursController;
 
 Route::get('/', function () {
     return redirect()->route('login');
 });
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard', function () {
-        return Inertia::render('Dashboard');
-    })->name('dashboard');
+    // Route::get('/dashboard', function () {
+    //     return Inertia::render('Dashboard');
+    // })->name('dashboard');
 
     Route::get('/conges/demande', [AbsenceController::class, 'create'])->name('conges.create');
     Route::post('/conges/demande', [AbsenceController::class, 'store'])->name('conges.store');
 });
 
-Route::middleware(['auth', 'role:RH,Administrateur Système'])->group(function () {
+Route::middleware(['auth', 'role:RH'])->group(function () {
     Route::get('/rh/collaborateur/creer', [CollaborateurController::class, 'create'])->name('rh.collaborateur.creer');
     Route::post('/rh/collaborateur', [CollaborateurController::class, 'store'])->name('rh.collaborateur.store');
 
@@ -40,7 +46,7 @@ Route::middleware(['auth', 'role:RH,Administrateur Système'])->group(function (
     Route::post('/rh/quick-add/competence', [CollaborateurController::class, 'storeCompetenceQuick']);
 });
 
-Route::middleware(['auth', 'role:Direction,Administrateur Système'])->group(function () {
+Route::middleware(['auth', 'role:Direction'])->group(function () {
     Route::post('/dga/collaborateur/{id}/valider', [CollaborateurController::class, 'validerCompte'])->name('dga.collaborateur.valider');
 });
 
@@ -49,7 +55,7 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
 });
 
-Route::middleware(['auth', 'role:Direction,Administrateur Système'])->group(function () {
+Route::middleware(['auth', 'role:Direction'])->group(function () {
     Route::get('/direction/comptes-a-valider', [DirectionController::class, 'index'])->name('direction.comptes.index');
     Route::post('/direction/comptes/{id}/valider', [DirectionController::class, 'valider'])->name('direction.comptes.valider');
 });
@@ -152,7 +158,7 @@ Route::middleware(['auth'])->group(function () {
         ->name('absences.validations.traiter');
 });
 
-Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:Administrateur Système'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/circuit-validation', [CircuitValidationController::class, 'index'])
         ->name('circuit-validation.index');
     Route::post('/circuit-validation', [CircuitValidationController::class, 'store'])
@@ -178,5 +184,93 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/equipe/mes-collaborateurs', [EquipeController::class, 'mesCollaborateurs'])
         ->name('equipe.mes-collaborateurs');
 });
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/chef-hierarchique', [DashboardController::class, 'chefHierarchique'])->name('dashboard.chef');
+});
+
+Route::middleware(['auth'])->group(function () {
+
+    // Pages de détail hors dashboard
+    Route::prefix('equipe')->name('equipe.')->group(function () {
+        Route::get('/suivi-onboarding', [EquipeController::class, 'suiviOnboarding'])
+            ->name('onboarding');
+        Route::get('/taux-absenteisme', [EquipeController::class, 'tauxAbsenteisme'])
+            ->name('absenteisme');
+    });
+});
+
+Route::middleware(['auth'])->group(function () {
+    // Dashboard RH
+    Route::get('/dashboard/rh', [DashboardController::class, 'rh'])
+        ->name('dashboard.rh');
+
+    // Pages de détail RH hors dashboard
+    Route::prefix('rh')->name('rh.')->group(function () {
+        Route::get('/suivi-onboarding', [RhDashboardController::class, 'suiviOnboarding'])
+            ->name('onboarding');
+        Route::get('/taux-absenteisme', [RhDashboardController::class, 'tauxAbsenteisme'])
+            ->name('absenteisme');
+        Route::get('/completude-dossiers', [RhDashboardController::class, 'completudeDossiers'])
+            ->name('completude-dossiers');
+    });
+});
+
+Route::middleware(['auth'])->group(function () {
+    // Dashboard Direction
+    Route::get('/dashboard/direction', [DashboardController::class, 'direction'])
+        ->name('dashboard.direction');
+
+    // Pages de détail Direction hors dashboard
+    Route::prefix('direction')->name('direction.')->group(function () {
+        Route::get('/suivi-onboarding', [DirectionDashboardController::class, 'suiviOnboarding'])
+            ->name('onboarding');
+        Route::get('/taux-absenteisme', [DirectionDashboardController::class, 'tauxAbsenteisme'])
+            ->name('absenteisme');
+    });
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/rh/collaborateurs/{id}/detail', [RhCollaborateurDetailController::class, 'show'])
+        ->name('rh.collaborateurs.detail');
+
+    Route::put('/rh/collaborateurs/{id}/identite', [RhCollaborateurDetailController::class, 'updateIdentite'])
+        ->name('rh.collaborateurs.update.identite');
+
+    Route::put('/rh/collaborateurs/{id}/contacts', [RhCollaborateurDetailController::class, 'updateContacts'])
+        ->name('rh.collaborateurs.update.contacts');
+
+    Route::put('/rh/collaborateurs/{id}/carriere', [RhCollaborateurDetailController::class, 'updateCarriere'])
+        ->name('rh.collaborateurs.update.carriere');
+
+    Route::put('/rh/collaborateurs/{id}/qualifications', [RhCollaborateurDetailController::class, 'updateQualifications'])
+        ->name('rh.collaborateurs.update.qualifications');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/onboarding/supports/{supportId}/telecharger', [OnboardingController::class, 'telechargerSupport'])
+    ->name('onboarding.support.telecharger');
+});
+Route::middleware(['auth', /* middleware ou gate RH */])
+    ->prefix('rh/parametrage-conges')
+    ->name('rh.parametrage.conges.')
+    ->group(function () {
+        Route::get('/', [ParametrageCongesController::class, 'index'])->name('index');
+        Route::put('/', [ParametrageCongesController::class, 'update'])->name('update');
+    });
+
+Route::middleware(['auth', /* votre middleware ou gate RH */])
+    ->prefix('rh')
+    ->name('rh.')
+    ->group(function () {
+        Route::post('/collaborateurs/import-csv', [ImportCollaborateursController::class, 'store'])
+            ->name('collaborateur.import.csv');
+    });
+Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/marquer-lu', [DossierCollaborateurController::class, 'marquerLu'])
+    ->name('collaborateurs.documents.marquer-lu');
+
+Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/approuver', [DossierCollaborateurController::class, 'approuver'])
+    ->name('collaborateurs.documents.approuver');
 
 require __DIR__.'/auth.php';

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     CalendarOff,
     CheckCircle2,
@@ -15,6 +15,7 @@ import '@/../css/collaborateur.css';
 export default function MesCollaborateurs({ collaborateurs = [] }) {
     const [recherche, setRecherche] = useState('');
     const [filtrePresence, setFiltrePresence] = useState('tous'); // 'tous' | 'presents' | 'absents'
+    const { peutValiderAbsences } = usePage().props;
 
     const stats = useMemo(() => {
         const total = collaborateurs.length;
@@ -60,13 +61,15 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                         </p>
                     </div>
 
-                    <Link
-                        href={route('absences.validations.index')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
-                    >
-                        <Clock size={14} />
-                        <span>Accéder aux validations</span>
-                    </Link>
+                    {peutValiderAbsences && (
+                        <Link
+                            href={route('absences.validations.index')}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
+                        >
+                            <Clock size={14} />
+                            <span>Accéder aux validations</span>
+                        </Link>
+                    )}
                 </div>
 
                 {/* Cartes récapitulatives */}
@@ -80,7 +83,7 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                                 {stats.total}
                             </div>
                         </div>
-                        <Users size={22} className="text-[#004B87]" />
+                        <Users size={22} className="text-orange-600" />
                     </div>
 
                     <div className="phaos-card py-3.5 px-4 flex items-center justify-between">
@@ -161,6 +164,7 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                                         <th className="py-3 px-4 font-bold">Situation du jour</th>
                                         <th className="py-3 px-4 font-bold">Solde congés</th>
                                         <th className="py-3 px-4 font-bold text-right">Demandes en cours</th>
+                                        <th className="py-3 px-4 font-bold">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -235,7 +239,7 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                                                 {c.nb_demandes_en_attente > 0 ? (
                                                     <Link
                                                         href={route('absences.validations.index')}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-[#004B87] hover:bg-sky-200"
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-orange-600 hover:bg-sky-200"
                                                     >
                                                         <span>{c.nb_demandes_en_attente} à traiter</span>
                                                     </Link>
@@ -244,6 +248,14 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                                                         Aucune
                                                     </span>
                                                 )}
+                                            </td>
+                                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                                                <Link
+                                                    href={route('rh.collaborateurs.detail', c.id)}
+                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
+                                                >
+                                                    <span>Détail</span>
+                                                </Link>
                                             </td>
                                         </tr>
                                     ))}

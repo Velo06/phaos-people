@@ -112,8 +112,8 @@ class CollaborateurController extends Controller
             'date_fin' => 'nullable|date',
 
             // Compte Utilisateur
-            'login' => 'required|string|unique:utilisateur,login',
-            'mdp' => 'required|string|min:8',
+            // 'login' => 'required|string|unique:utilisateur,login',
+            // 'mdp' => 'required|string|min:8',
             'id_role' => 'required|exists:role,id',
 
             // Tableaux dynamiques
@@ -121,6 +121,9 @@ class CollaborateurController extends Controller
             'diplome' => 'array',
             'competence' => 'array',
             'langue' => 'array',
+
+            'solde_acquis_initial' => 'nullable|numeric|min:0',
+            'reliquat_precedent' => 'nullable|numeric|min:0',
         ]);
 
         DB::transaction(function () use ($validated, $request) {
@@ -187,12 +190,52 @@ class CollaborateurController extends Controller
                 'date_fin' => $validated['date_fin'] ?? null,
             ]);
 
+            // 5 bis. Initialisation dans `solde_conge` pour l'année d'entrée
+            $paramsConges = app(\App\Services\ParametresCongesService::class)->lire();
+            $anneeConge = (int) \Carbon\Carbon::parse($validated['date_entree'])->year;
+
+            $soldeInitialDefaut = (float) ($paramsConges['solde_initial'] ?? 0);
+            $soldeAcquisInitial = array_key_exists('solde_acquis_initial', $validated) && $validated['solde_acquis_initial'] !== null
+                ? (float) $validated['solde_acquis_initial']
+                : $soldeInitialDefaut;
+
+            DB::table('solde_conge')->updateOrInsert(
+                [
+                    'id_personnel' => $personnel->id,
+                    'annee' => $anneeConge,
+                ],
+                [
+                    'solde_acquis' => $soldeAcquisInitial,
+                    'solde_pris' => 0,
+                    'reliquat_precedent' => (float) ($validated['reliquat_precedent'] ?? 0),
+                ]
+            );
+
+            $baseLogin = Str::of(trim(($validated['prenom'] ?? '') . '.' . ($validated['nom'] ?? '')))
+                ->ascii()
+                ->lower()
+                ->replaceMatches('/[^a-z0-9.]+/', '.')
+                ->trim('.')
+                ->toString();
+
+            if ($baseLogin === '') {
+                $baseLogin = strtolower($matriculeGenere);
+            }
+
+            $loginGenere = $baseLogin;
+            $compteur = 2;
+            while (Utilisateur::where('login', $loginGenere)->exists()) {
+                $loginGenere = $baseLogin . $compteur;
+                $compteur++;
+            }
+            $mdpTemp = $this->genererMotDePasseInitial();
+
             // 6. Insertion dans `utilisateur` (date_validation NULL = en attente Direction)
             Utilisateur::create([
                 'id_personnel' => $personnel->id,
                 'id_role' => $validated['id_role'],
-                'login' => $validated['login'],
-                'mdp' => Hash::make($validated['mdp']),
+                'login' => $loginGenere,
+                'mdp' => Hash::make($mdpTemp),
                 'date_validation' => null,
             ]);
 

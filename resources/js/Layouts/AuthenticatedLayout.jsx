@@ -2,21 +2,23 @@ import React from 'react';
 import { usePage } from '@inertiajs/react';
 import Sidebar from '@/Components/Sidebar';
 import Header from '@/Components/Header';
+// import '@/css/collaborateur.css';
 
-export default function AuthenticatedLayout({ user: propUser, children }) {
-    // Récupération sécurisée via usePage si non passé en prop
+export default function AuthenticatedLayout({ user, children }) {
     const { props } = usePage();
-    const user = propUser || props?.auth?.user;
+    const authUser = user || props.auth?.user;
 
     return (
-        <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex antialiased">
-            {/* Sidebar Fixe à Gauche avec Logo en haut à gauche */}
-            <Sidebar authUser={user} />
+        <div className="min-h-screen bg-[#F8FAFC]">
+            {/* Sidebar fixe à gauche (w-64 = 16rem) */}
+            <Sidebar authUser={authUser} />
 
-            {/* Zone de contenu principal */}
-            <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-                <Header authUser={user} />
-                <main className="flex-1 p-6 max-w-7xl w-full mx-auto">
+            {/* Header fixe en haut (h-16 = 4rem), décalé de 16rem à gauche */}
+            <Header authUser={authUser} />
+
+            {/* Zone de contenu décalée sous le header et à droite du sidebar */}
+            <div className="phaos-main-offset min-h-screen min-w-0">
+                <main className="p-6 max-w-7xl mx-auto min-w-0">
                     {children}
                 </main>
             </div>

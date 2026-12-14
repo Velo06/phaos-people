@@ -12,10 +12,10 @@ const Logo = React.memo(({ className = '', showText = true }) => {
 
             {showText && (
                 <div className="flex flex-col">
-                    <span className="text-lg font-black tracking-wider text-[#004B87] leading-tight">
+                    <span className="text-lg font-black tracking-wider text-slate-800 leading-tight">
                         PHAOS
                     </span>
-                    <span className="text-[10px] font-semibold tracking-widest text-sky-600 uppercase leading-none">
+                    <span className="text-[10px] font-semibold tracking-widest text-slate-800 uppercase leading-none">
                         PEOPLE
                     </span>
                 </div>
