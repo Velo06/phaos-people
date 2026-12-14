@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::create('departement', function (Blueprint $table) {
             $table->id();
             $table->string('libelle', 100)->unique();
+            $table->string('department_code', 100)->unique();
         });
     }
 

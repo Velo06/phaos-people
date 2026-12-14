@@ -6,16 +6,31 @@ import {
     Clock,
     Mail,
     Phone,
-    Search,
     Users,
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
-export default function MesCollaborateurs({ collaborateurs = [] }) {
+export default function MesCollaborateurs({
+    collaborateurs = [],
+    departements = [],
+    postes = [],
+}) {
     const [recherche, setRecherche] = useState('');
     const [filtrePresence, setFiltrePresence] = useState('tous'); // 'tous' | 'presents' | 'absents'
+    const [filtreDepartement, setFiltreDepartement] = useState('');
+    const [filtrePoste, setFiltrePoste] = useState('');
     const { peutValiderAbsences } = usePage().props;
+
+    const optionsDepartements = useMemo(() => {
+        if (departements.length > 0) return departements;
+        return [...new Set(collaborateurs.map((c) => c.service).filter((v) => v && v !== '—'))].sort();
+    }, [collaborateurs, departements]);
+
+    const optionsPostes = useMemo(() => {
+        if (postes.length > 0) return postes;
+        return [...new Set(collaborateurs.map((c) => c.poste).filter((v) => v && v !== '—'))].sort();
+    }, [collaborateurs, postes]);
 
     const stats = useMemo(() => {
         const total = collaborateurs.length;
@@ -33,6 +48,8 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
         return collaborateurs.filter((c) => {
             if (filtrePresence === 'presents' && c.est_absent_aujourdhui) return false;
             if (filtrePresence === 'absents' && !c.est_absent_aujourdhui) return false;
+            if (filtreDepartement && c.service !== filtreDepartement) return false;
+            if (filtrePoste && c.poste !== filtrePoste) return false;
 
             if (!terme) return true;
 
@@ -40,10 +57,22 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                 c.nom_complet.toLowerCase().includes(terme) ||
                 (c.matricule && c.matricule.toLowerCase().includes(terme)) ||
                 c.poste.toLowerCase().includes(terme) ||
-                c.service.toLowerCase().includes(terme)
+                c.service.toLowerCase().includes(terme) ||
+                (c.email && c.email.toLowerCase().includes(terme))
             );
         });
-    }, [collaborateurs, recherche, filtrePresence]);
+    }, [collaborateurs, recherche, filtrePresence, filtreDepartement, filtrePoste]);
+
+    const aFiltresActifs = Boolean(
+        recherche.trim() || filtrePresence !== 'tous' || filtreDepartement || filtrePoste
+    );
+
+    const reinitialiserFiltres = () => {
+        setRecherche('');
+        setFiltrePresence('tous');
+        setFiltreDepartement('');
+        setFiltrePoste('');
+    };
 
     return (
         <AuthenticatedLayout>
@@ -112,36 +141,87 @@ export default function MesCollaborateurs({ collaborateurs = [] }) {
                 </div>
 
                 {/* Barre de recherche et filtres */}
-                <div className="phaos-card py-3 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="relative flex-1 max-w-md">
-                        <input
-                            type="text"
-                            placeholder="Rechercher par nom, matricule, poste ou service..."
-                            className="phaos-input text-xs pl-8"
-                            value={recherche}
-                            onChange={(e) => setRecherche(e.target.value)}
-                        />
+                <div className="phaos-card py-3.5 px-4 space-y-3">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="flex-1 max-w-md">
+                            <input
+                                type="text"
+                                placeholder="Rechercher par nom, matricule, email, poste ou service..."
+                                className="phaos-input text-xs"
+                                value={recherche}
+                                onChange={(e) => setRecherche(e.target.value)}
+                            />
+                        </div>
+
+                        <div className="flex gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200 w-fit">
+                            {[
+                                { id: 'tous', label: 'Tous' },
+                                { id: 'presents', label: 'Présents' },
+                                { id: 'absents', label: 'Absents' },
+                            ].map((tab) => (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    onClick={() => setFiltrePresence(tab.id)}
+                                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
+                                        filtrePresence === tab.id
+                                            ? 'bg-white text-phaos-navy shadow-sm'
+                                            : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
                     </div>
 
-                    <div className="flex gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200 w-fit">
-                        {[
-                            { id: 'tous', label: 'Tous' },
-                            { id: 'presents', label: 'Présents' },
-                            { id: 'absents', label: 'Absents' },
-                        ].map((tab) => (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                onClick={() => setFiltrePresence(tab.id)}
-                                className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
-                                    filtrePresence === tab.id
-                                        ? 'bg-white text-phaos-navy shadow-sm'
-                                        : 'text-slate-600 hover:text-slate-900'
-                                }`}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end pt-1">
+                        <div>
+                            <label className="phaos-label">Département</label>
+                            <select
+                                value={filtreDepartement}
+                                onChange={(e) => setFiltreDepartement(e.target.value)}
+                                className="phaos-input text-xs"
                             >
-                                {tab.label}
-                            </button>
-                        ))}
+                                <option value="">Tous les départements</option>
+                                {optionsDepartements.map((dept) => (
+                                    <option key={dept} value={dept}>
+                                        {dept}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="phaos-label">Poste</label>
+                            <select
+                                value={filtrePoste}
+                                onChange={(e) => setFiltrePoste(e.target.value)}
+                                className="phaos-input text-xs"
+                            >
+                                <option value="">Tous les postes</option>
+                                {optionsPostes.map((poste) => (
+                                    <option key={poste} value={poste}>
+                                        {poste}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-3">
+                            <span className="text-[11px] text-slate-500">
+                                {collaborateursFiltres.length} résultat(s)
+                            </span>
+                            {aFiltresActifs && (
+                                <button
+                                    type="button"
+                                    onClick={reinitialiserFiltres}
+                                    className="text-xs font-semibold text-slate-600 hover:text-phaos-orange px-2.5 py-1"
+                                >
+                                    Réinitialiser les filtres
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </div>
 

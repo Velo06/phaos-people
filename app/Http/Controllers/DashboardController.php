@@ -19,30 +19,34 @@ class DashboardController extends Controller
 
     // Dans DashboardController.php
     public function index()
-    {
-        $user = auth()->user();
-        $user?->loadMissing('role');
+{
+    $user = auth()->user();
+    $user?->loadMissing('role');
 
-        $roleCode = strtoupper(trim((string) ($user?->role?->code ?? '')));
+    $roleCode = strtoupper(trim((string) ($user?->role?->code ?? '')));
 
-        // 1. Direction / Administration générale
-        if (in_array($roleCode, ['DIRECTION', 'DG', 'ADMIN', 'ADMINISTRATEUR'], true)) {
-            return $this->direction();
-        }
-
-        // 2. Ressources Humaines
-        if (in_array($roleCode, ['RH', 'RESSOURCES_HUMAINES'], true)) {
-            return $this->rh();
-        }
-
-        // 3. Chef hiérarchique (encadre au moins un collaborateur direct)
-        if ($user && $user->id_personnel && Personnel::where('id_chef_hierarchique', (int) $user->id_personnel)->exists()) {
-            return $this->chefHierarchique();
-        }
-
-        // 4. Collaborateur par défaut
-        return $this->collaborateur();
+    // 1. Direction / Administration générale
+    if (in_array($roleCode, ['DIRECTION', 'DG', 'ADMIN', 'ADMINISTRATEUR'], true)) {
+        return $this->direction();
     }
+
+    // 2. Ressources Humaines
+    if (in_array($roleCode, ['RH', 'RESSOURCES_HUMAINES'], true)) {
+        return $this->rh();
+    }
+
+    // 3. Chef hiérarchique (par rôle MANAGER / CHEF_HIERARCHIQUE ou s'il encadre au moins un collaborateur)
+    $estManagerParRole = in_array($roleCode, ['MANAGER', 'CHEF_HIERARCHIQUE', 'CHEF HIERARCHIQUE'], true);
+    $aDesSubordonnes = $user && $user->id_personnel
+        && Personnel::where('id_chef_hierarchique', (int) $user->id_personnel)->exists();
+
+    if ($estManagerParRole || $aDesSubordonnes) {
+        return $this->chefHierarchique();
+    }
+
+    // 4. Collaborateur par défaut
+    return $this->collaborateur();
+}
 
     public function direction()
     {

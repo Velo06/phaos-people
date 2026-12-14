@@ -13,61 +13,78 @@ use Illuminate\Http\Request;
 class EquipeController extends Controller
 {
     public function mesCollaborateurs()
-    {
-        $utilisateur = auth()->user(); // App\Models\Utilisateur
-        $idChef = (int) $utilisateur->id_personnel;
-        $aujourdhui = Carbon::today()->toDateString();
-        $annee = Carbon::today()->year;
+{
+    $utilisateur = auth()->user(); // App\Models\Utilisateur
+    $idChef = (int) $utilisateur->id_personnel;
+    $aujourdhui = Carbon::today()->toDateString();
+    $annee = Carbon::today()->year;
 
-        $collaborateurs = Personnel::with([
-            'posteActuel',
-            'departement',
-            'soldesConges' => fn ($q) => $q->where('annee', $annee),
-            'demandesAbsences' => fn ($q) => $q->with(['typeAbsence', 'statut']),
-        ])
-            ->where('id_chef_hierarchique', $idChef)
-            ->orderBy('nom')
-            ->orderBy('prenom')
-            ->get()
-            ->map(function ($p) use ($aujourdhui) {
-                // Vérifier si le collaborateur est en absence validée aujourd'hui
-                $absenceEnCoursAujourdHui = $p->demandesAbsences->first(function ($d) use ($aujourdhui) {
-                    return $d->statut?->code === 'VALIDE'
-                        && $d->date_debut <= $aujourdhui
-                        && ($d->date_fin ?? $d->date_debut) >= $aujourdhui;
-                });
+    $personnels = Personnel::with([
+        'posteActuel',
+        'departement',
+        'soldesConges' => fn ($q) => $q->where('annee', $annee),
+        'demandesAbsences' => fn ($q) => $q->with(['typeAbsence', 'statut']),
+    ])
+        ->where('id_chef_hierarchique', $idChef)
+        ->orderBy('nom')
+        ->orderBy('prenom')
+        ->get();
 
-                $nbDemandesEnAttente = $p->demandesAbsences->filter(
-                    fn ($d) => in_array($d->statut?->code, ['EN_ATTENTE', 'EN_COURS'], true)
-                )->count();
+    $collaborateurs = $personnels->map(function ($p) use ($aujourdhui) {
+        // Vérifier si le collaborateur est en absence validée aujourd'hui
+        $absenceEnCoursAujourdHui = $p->demandesAbsences->first(function ($d) use ($aujourdhui) {
+            return $d->statut?->code === 'VALIDE'
+                && $d->date_debut <= $aujourdhui
+                && ($d->date_fin ?? $d->date_debut) >= $aujourdhui;
+        });
 
-                $soldeAnnee = $p->soldesConges->first();
-                $soldeRestant = $soldeAnnee
-                    ? ((float) $soldeAnnee->solde_acquis + (float) $soldeAnnee->reliquat_precedent - (float) $soldeAnnee->solde_pris)
-                    : null;
+        $nbDemandesEnAttente = $p->demandesAbsences->filter(
+            fn ($d) => in_array($d->statut?->code, ['EN_ATTENTE', 'EN_COURS'], true)
+        )->count();
 
-                return [
-                    'id' => $p->id,
-                    'matricule' => $p->matricule ?? null,
-                    'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
-                    'email' => $p->email_pro ?? null,
-                    'telephone' => $p->contact_pro ?? null,
-                    'poste' => $p->posteActuel?->libelle ?? $p->poste?->nom ?? '—',
-                    'service' => $p->departement?->libelle ?? $p->service?->nom ?? '—',
-                    'est_absent_aujourdhui' => (bool) $absenceEnCoursAujourdHui,
-                    'absence_actuelle' => $absenceEnCoursAujourdHui ? [
-                        'type' => $absenceEnCoursAujourdHui->typeAbsence?->libelle,
-                        'date_fin' => $absenceEnCoursAujourdHui->date_fin ?? $absenceEnCoursAujourdHui->date_debut,
-                    ] : null,
-                    'solde_restant' => $soldeRestant,
-                    'nb_demandes_en_attente' => $nbDemandesEnAttente,
-                ];
-            });
+        $soldeAnnee = $p->soldesConges->first();
+        $soldeRestant = $soldeAnnee
+            ? ((float) $soldeAnnee->solde_acquis + (float) $soldeAnnee->reliquat_precedent - (float) $soldeAnnee->solde_pris)
+            : null;
 
-        return Inertia::render('Equipe/MesCollaborateurs', [
-            'collaborateurs' => $collaborateurs,
-        ]);
-    }
+        return [
+            'id' => $p->id,
+            'matricule' => $p->matricule ?? null,
+            'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
+            'email' => $p->email_pro ?? null,
+            'telephone' => $p->contact_pro ?? null,
+            'poste' => $p->posteActuel?->libelle ?? $p->poste?->nom ?? '—',
+            'service' => $p->departement?->libelle ?? $p->service?->nom ?? '—',
+            'est_absent_aujourdhui' => (bool) $absenceEnCoursAujourdHui,
+            'absence_actuelle' => $absenceEnCoursAujourdHui ? [
+                'type' => $absenceEnCoursAujourdHui->typeAbsence?->libelle,
+                'date_fin' => $absenceEnCoursAujourdHui->date_fin ?? $absenceEnCoursAujourdHui->date_debut,
+            ] : null,
+            'solde_restant' => $soldeRestant,
+            'nb_demandes_en_attente' => $nbDemandesEnAttente,
+        ];
+    });
+
+    $departements = $collaborateurs
+        ->pluck('service')
+        ->filter(fn ($v) => $v && $v !== '—')
+        ->unique()
+        ->sort()
+        ->values();
+
+    $postes = $collaborateurs
+        ->pluck('poste')
+        ->filter(fn ($v) => $v && $v !== '—')
+        ->unique()
+        ->sort()
+        ->values();
+
+    return Inertia::render('Equipe/MesCollaborateurs', [
+        'collaborateurs' => $collaborateurs,
+        'departements' => $departements,
+        'postes' => $postes,
+    ]);
+}
 
     /**
      * Détail Suivi Onboarding de l'équipe (hors dashboard)

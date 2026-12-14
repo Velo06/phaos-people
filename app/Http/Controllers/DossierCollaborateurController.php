@@ -66,49 +66,72 @@ class DossierCollaborateurController extends Controller
      * Portail RH : Liste de tous les collaborateurs avec leur taux de complétude
      */
     public function index(Request $request)
-    {
-        $user = auth()->user();
+{
+    $user = auth()->user();
 
-        if (!$this->estRh($user)) {
-            abort(403, 'Accès réservé aux responsables RH.');
-        }
-
-        $typesObligatoires = TypeDocument::where('est_obligatoire', true)->get();
-
-        $query = Personnel::with(['posteActuel', 'departement', 'documents'])
-            ->orderBy('nom')
-            ->orderBy('prenom');
-
-        if ($search = trim((string) $request->input('search', ''))) {
-            $query->where(function ($q) use ($search) {
-                $q->where('nom', 'ILIKE', "%{$search}%")
-                  ->orWhere('prenom', 'ILIKE', "%{$search}%")
-                  ->orWhere('matricule', 'ILIKE', "%{$search}%");
-            });
-        }
-
-        $collaborateurs = $query->get()->map(function ($personnel) use ($typesObligatoires) {
-            return [
-                'id' => $personnel->id,
-                'matricule' => $personnel->matricule,
-                'nom' => $personnel->nom,
-                'prenom' => $personnel->prenom,
-                'email' => $personnel->email ?? $personnel->email_pro ?? null,
-                'poste' => $personnel->posteActuel?->libelle ?? 'Non défini',
-                'departement' => $personnel->departement?->libelle ?? 'Non défini',
-                'date_entree' => $personnel->date_entree,
-                'statut' => $personnel->statut ?? 'actif',
-                'completude' => $this->calculerCompletude($personnel, $typesObligatoires),
-            ];
-        });
-
-        return Inertia::render('Collaborateurs/Index', [
-            'collaborateurs' => $collaborateurs,
-            'filters' => [
-                'search' => $request->input('search', ''),
-            ],
-        ]);
+    if (!$this->estRh($user)) {
+        abort(403, 'Accès réservé aux responsables RH.');
     }
+
+    $typesObligatoires = TypeDocument::where('est_obligatoire', true)->get();
+
+    $search = trim((string) $request->input('search', ''));
+    $departementId = $request->input('departement_id');
+    $posteId = $request->input('poste_id');
+
+    $query = Personnel::with(['posteActuel', 'departement', 'documents'])
+        ->orderBy('nom')
+        ->orderBy('prenom');
+
+    if ($search !== '') {
+        $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $search) . '%';
+        $query->where(function ($q) use ($like) {
+            $q->where('nom', 'ILIKE', $like)
+                ->orWhere('prenom', 'ILIKE', $like)
+                ->orWhere('matricule', 'ILIKE', $like)
+                ->orWhere('email_pro', 'ILIKE', $like)
+                ->orWhereRaw("CONCAT_WS(' ', prenom, nom) ILIKE ?", [$like])
+                ->orWhereRaw("CONCAT_WS(' ', nom, prenom) ILIKE ?", [$like]);
+        });
+    }
+
+    if (!empty($departementId)) {
+        $query->where('id_departement', (int) $departementId);
+    }
+
+    if (!empty($posteId)) {
+        $query->where('id_poste_actuel', (int) $posteId);
+    }
+
+    $collaborateurs = $query->get()->map(function ($personnel) use ($typesObligatoires) {
+        return [
+            'id' => $personnel->id,
+            'matricule' => $personnel->matricule,
+            'nom' => $personnel->nom,
+            'prenom' => $personnel->prenom,
+            'email' => $personnel->email ?? $personnel->email_pro ?? null,
+            'poste' => $personnel->posteActuel?->libelle ?? 'Non défini',
+            'departement' => $personnel->departement?->libelle ?? 'Non défini',
+            'date_entree' => $personnel->date_entree,
+            'statut' => $personnel->statut ?? 'actif',
+            'completude' => $this->calculerCompletude($personnel, $typesObligatoires),
+        ];
+    });
+
+    $departements = \App\Models\Departement::orderBy('libelle')->get(['id', 'libelle']);
+    $postes = \App\Models\Poste::orderBy('libelle')->get(['id', 'libelle']);
+
+    return Inertia::render('Collaborateurs/Index', [
+        'collaborateurs' => $collaborateurs,
+        'departements' => $departements,
+        'postes' => $postes,
+        'filters' => [
+            'search' => $search,
+            'departement_id' => $departementId,
+            'poste_id' => $posteId,
+        ],
+    ]);
+}
 
     /**
      * Consultation et gestion du dossier numérique d'un collaborateur

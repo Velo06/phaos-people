@@ -3,17 +3,51 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
-export default function Index({ collaborateurs = [], filters = {} }) {
-    const [search, setSearch] = useState(filters.search || '');
+export default function Index({
+    collaborateurs = [],
+    departements = [],
+    postes = [],
+    filters = {},
+}) {
+    const [values, setValues] = useState({
+        search: filters.search || '',
+        departement_id: filters.departement_id || '',
+        poste_id: filters.poste_id || '',
+    });
+
+    const appliquerFiltres = (nextValues) => {
+        const payload = Object.fromEntries(
+            Object.entries(nextValues).filter(([, v]) => v !== '' && v !== null && v !== undefined)
+        );
+        router.get(route('collaborateurs.index'), payload, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    };
 
     const handleSearch = (e) => {
         e.preventDefault();
-        router.get(
-            route('collaborateurs.index'),
-            { search },
-            { preserveState: true, replace: true }
-        );
+        appliquerFiltres(values);
     };
+
+    const reinitialiserFiltres = () => {
+        const reset = {
+            search: '',
+            departement_id: '',
+            poste_id: '',
+        };
+        setValues(reset);
+        router.get(route('collaborateurs.index'), {}, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    };
+
+    const aFiltresActifs = Boolean(
+        values.search || values.departement_id || values.poste_id
+    );
 
     return (
         <AuthenticatedLayout>
@@ -31,19 +65,78 @@ export default function Index({ collaborateurs = [], filters = {} }) {
                         </p>
                     </div>
 
-                    {/* Barre de recherche */}
+                    {/* Barre de recherche multicritère */}
                     <form onSubmit={handleSearch} className="flex items-center gap-2">
                         <input
                             type="text"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Nom, prénom ou matricule..."
+                            value={values.search}
+                            onChange={(e) => {
+                                const next = { ...values, search: e.target.value };
+                                setValues(next);
+                                appliquerFiltres(next);
+                            }}
+                            placeholder="Nom, prénom, matricule ou email..."
                             className="phaos-input text-xs py-2 w-64"
                         />
                         <button type="submit" className="phaos-btn-primary text-xs py-2 px-4">
                             Rechercher
                         </button>
                     </form>
+                </div>
+
+                {/* Filtres Département & Poste */}
+                <div className="phaos-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                    <div>
+                        <label className="phaos-label">Département</label>
+                        <select
+                            value={values.departement_id}
+                            onChange={(e) => {
+                                const next = { ...values, departement_id: e.target.value };
+                                setValues(next);
+                                appliquerFiltres(next);
+                            }}
+                            className="phaos-input text-xs"
+                        >
+                            <option value="">Tous les départements</option>
+                            {departements.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                    {d.libelle}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label className="phaos-label">Poste</label>
+                        <select
+                            value={values.poste_id}
+                            onChange={(e) => {
+                                const next = { ...values, poste_id: e.target.value };
+                                setValues(next);
+                                appliquerFiltres(next);
+                            }}
+                            className="phaos-input text-xs"
+                        >
+                            <option value="">Tous les postes</option>
+                            {postes.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                    {p.libelle}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="sm:col-span-2 flex justify-end">
+                        {aFiltresActifs && (
+                            <button
+                                type="button"
+                                onClick={reinitialiserFiltres}
+                                className="text-xs font-semibold text-slate-600 hover:text-phaos-orange px-3 py-1.5"
+                            >
+                                Réinitialiser les filtres
+                            </button>
+                        )}
+                    </div>
                 </div>
 
                 {/* Tableau des collaborateurs */}
@@ -105,7 +198,7 @@ export default function Index({ collaborateurs = [], filters = {} }) {
                                             </div>
                                         </td>
 
-                                        <td className="py-3.5 px-4 text-right">
+                                        <td className="py-3.5 px-4 text-right space-x-2 whitespace-nowrap">
                                             <Link
                                                 href={route('rh.collaborateurs.detail', collab.id)}
                                                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"

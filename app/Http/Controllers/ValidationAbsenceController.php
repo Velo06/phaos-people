@@ -91,8 +91,16 @@ class ValidationAbsenceController extends Controller
         $etapeIdsUser = $etapesUser->pluck('id')->map(fn ($id) => (int) $id)->all();
         $filtre = $request->input('filtre', 'a_traiter'); // 'a_traiter' | 'historique'
 
+        // Récupération des critères de filtrage
+        $dateMin = $request->input('date_min');
+        $dateMax = $request->input('date_max');
+        $departementId = $request->input('departement_id');
+        $posteId = $request->input('poste_id');
+        $recherche = trim((string) $request->input('recherche', ''));
+
         $query = DemandeAbsence::with([
-            'personnel',
+            'personnel.departement',
+            'personnel.posteActuel',
             'typeAbsence',
             'typePermission',
             'interim',
@@ -146,10 +154,45 @@ class ValidationAbsenceController extends Controller
             });
         }
 
+        // Filtre par période (chevauchement avec [date_debut, date_fin] de la demande)
+        if (!empty($dateMin)) {
+            $query->whereDate('date_fin', '>=', $dateMin);
+        }
+        if (!empty($dateMax)) {
+            $query->whereDate('date_debut', '<=', $dateMax);
+        }
+
+        // Filtre par département et poste du collaborateur
+        if (!empty($departementId)) {
+            $query->whereHas('personnel', fn ($p) => $p->where('id_departement', (int) $departementId));
+        }
+        if (!empty($posteId)) {
+            $query->whereHas('personnel', fn ($p) => $p->where('id_poste_actuel', (int) $posteId));
+        }
+
+        // Recherche multicritère : nom, prénom, matricule, type d'absence, motif
+        if ($recherche !== '') {
+            $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $recherche) . '%';
+            $query->where(function ($q) use ($like) {
+                $q->whereHas('personnel', function ($p) use ($like) {
+                    $p->where('nom', 'ilike', $like)
+                        ->orWhere('prenom', 'ilike', $like)
+                        ->orWhere('matricule', 'ilike', $like)
+                        ->orWhereRaw("CONCAT_WS(' ', prenom, nom) ILIKE ?", [$like])
+                        ->orWhereRaw("CONCAT_WS(' ', nom, prenom) ILIKE ?", [$like]);
+                })
+                ->orWhere('motif', 'ilike', $like)
+                ->orWhereHas('typeAbsence', fn ($t) => $t->where('libelle', 'ilike', $like));
+            });
+        }
+
         $demandes = $query->get()->map(function ($d) use ($etapeIdsUser, $utilisateur) {
             return [
                 'id' => $d->id,
                 'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
+                'matricule' => $d->personnel?->matricule,
+                'departement' => $d->personnel?->departement?->libelle,
+                'poste' => $d->personnel?->posteActuel?->libelle,
                 'type_absence' => $d->typeAbsence?->libelle,
                 'type_code' => $d->typeAbsence?->code,
                 'type_permission' => $d->typePermission?->libelle,
@@ -182,10 +225,22 @@ class ValidationAbsenceController extends Controller
             ->orderBy('ordre')
             ->get();
 
+        $departements = \App\Models\Departement::orderBy('libelle')->get(['id', 'libelle']);
+        $postes = \App\Models\Poste::orderBy('libelle')->get(['id', 'libelle']);
+
         return Inertia::render('Conges/ValidationsAbsences', [
             'demandes' => $demandes,
             'filtre' => $filtre,
             'circuitComplet' => $circuitComplet,
+            'departements' => $departements,
+            'postes' => $postes,
+            'filtres' => [
+                'date_min' => $dateMin,
+                'date_max' => $dateMax,
+                'departement_id' => $departementId,
+                'poste_id' => $posteId,
+                'recherche' => $recherche,
+            ],
         ]);
     }
 

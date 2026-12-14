@@ -11,10 +11,10 @@ class OrganisationSeeder extends Seeder
     {
         // Départements types pour PHAOS
         DB::table('departement')->insert([
-            ['libelle' => 'Direction Générale'],
-            ['libelle' => 'Ressources Humaines'],
-            ['libelle' => 'Ingénierie & Énergie'],
-            ['libelle' => 'Projet'],
+            ['libelle' => 'Direction Générale', 'department_code' => 'DG'],
+            ['libelle' => 'Ressources Humaines', 'department_code' => 'RH'],
+            ['libelle' => 'Ingénierie & Énergie', 'department_code' => 'IE'],
+            ['libelle' => 'Projet', 'department_code' => 'PJ'],
         ]);
 
         // Postes types

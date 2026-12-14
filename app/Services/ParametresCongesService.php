@@ -71,7 +71,7 @@ class ParametresCongesService
             'solde_initial' => (float) ($donnees['solde_initial'] ?? 0),
             'anciennete_minimale_mois' => (int) ($donnees['anciennete_minimale_mois'] ?? 12),
             'acquisition_mensuelle' => (float) $donnees['acquisition_mensuelle'],
-            'plafond_annuel' => (float) $donnees['plafond_annuel'],
+            'plafond_annuel' => (float) $donnees['plafond_annuel'] ?? ($donnees['acquisition_mensuelle'] * 12),
             'delais_prevenance' => $delaisNettoyes,
         ];
 

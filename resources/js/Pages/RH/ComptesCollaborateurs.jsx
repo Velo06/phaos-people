@@ -150,7 +150,6 @@ export default function ComptesCollaborateurs({
                                 <tr className="border-b border-slate-200 text-[11px] uppercase text-slate-500">
                                     <th className="py-3 pr-3">Collaborateur</th>
                                     <th className="py-3 pr-3">Poste & Département</th>
-                                    <th className="py-3 pr-3">Login & Rôle</th>
                                     <th className="py-3 pr-3">Créé le</th>
                                     <th className="py-3 pr-3">Validation Direction</th>
                                 </tr>
@@ -170,11 +169,6 @@ export default function ComptesCollaborateurs({
                                         <td className="py-3 pr-3">
                                             <div className="font-medium text-slate-700">{compte.poste}</div>
                                             <div className="text-[11px] text-slate-500">{compte.departement}</div>
-                                        </td>
-
-                                        <td className="py-3 pr-3">
-                                            <div className="font-mono text-slate-800">{compte.login}</div>
-                                            <div className="text-[11px] text-slate-500">{compte.role}</div>
                                         </td>
 
                                         <td className="py-3 pr-3 text-slate-600">

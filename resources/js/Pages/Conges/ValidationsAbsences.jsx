@@ -11,7 +11,14 @@ import {
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
-export default function ValidationsAbsences({ demandes = [], filtre = 'a_traiter', circuitComplet = [] }) {
+export default function ValidationsAbsences({
+    demandes = [],
+    filtre = 'a_traiter',
+    circuitComplet = [],
+    departements = [],
+    postes = [],
+    filtres = {},
+}) {
     const { flash, errors } = usePage().props;
 
     // ID de la demande dont le formulaire de refus est ouvert
@@ -20,15 +27,53 @@ export default function ValidationsAbsences({ demandes = [], filtre = 'a_traiter
     const [erreurLocaleRefus, setErreurLocaleRefus] = useState('');
     const [traitementId, setTraitementId] = useState(null);
 
+    // État des filtres
+    const [values, setValues] = useState({
+        filtre: filtre || 'a_traiter',
+        date_min: filtres?.date_min || '',
+        date_max: filtres?.date_max || '',
+        departement_id: filtres?.departement_id || '',
+        poste_id: filtres?.poste_id || '',
+        recherche: filtres?.recherche || '',
+    });
+
+    const appliquerFiltres = (nextValues) => {
+        const payload = Object.fromEntries(
+            Object.entries(nextValues).filter(([, v]) => v !== '' && v !== null && v !== undefined)
+        );
+        router.get(route('absences.validations.index'), payload, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    };
+
+    const reinitialiserFiltres = () => {
+        const currentFiltre = values.filtre || filtre || 'a_traiter';
+        const reset = {
+            filtre: currentFiltre,
+            date_min: '',
+            date_max: '',
+            departement_id: '',
+            poste_id: '',
+            recherche: '',
+        };
+        setValues(reset);
+        router.get(
+            route('absences.validations.index'),
+            { filtre: currentFiltre },
+            { preserveState: true, preserveScroll: true, replace: true }
+        );
+    };
+
     const changerFiltre = (nouveauFiltre) => {
         setRefusEnCoursId(null);
         setCommentaireRefus('');
         setErreurLocaleRefus('');
-        router.get(
-            route('absences.validations.index'),
-            { filtre: nouveauFiltre },
-            { preserveState: true, preserveScroll: true }
-        );
+
+        const next = { ...values, filtre: nouveauFiltre };
+        setValues(next);
+        appliquerFiltres(next);
     };
 
     const validerDemande = (idDemande) => {
@@ -92,7 +137,7 @@ export default function ValidationsAbsences({ demandes = [], filtre = 'a_traiter
             <Head title="Validation des Absences - PHAOS PEOPLE" />
 
             <div className="max-w-7xl mx-auto space-y-6 pb-12">
-                {/* En-tête */}
+                {/* En-tête + Onglets */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-4">
                     <div>
                         <h1 className="text-xl font-bold text-phaos-navy">
@@ -126,6 +171,102 @@ export default function ValidationsAbsences({ demandes = [], filtre = 'a_traiter
                             }`}
                         >
                             Historique / Traitées
+                        </button>
+                    </div>
+                </div>
+
+                {/* Barre de filtres */}
+                <div className="phaos-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                    <div className="lg:col-span-2">
+                        <label className="phaos-label">Recherche (nom, prénom, matricule, motif...)</label>
+                        <input
+                            type="text"
+                            value={values.recherche}
+                            onChange={(e) => {
+                                const next = { ...values, recherche: e.target.value };
+                                setValues(next);
+                                appliquerFiltres(next);
+                            }}
+                            placeholder="Ex. Rakoto, PH-2026-0001, congé..."
+                            className="phaos-input text-xs"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="phaos-label">Département</label>
+                        <select
+                            value={values.departement_id}
+                            onChange={(e) => {
+                                const next = { ...values, departement_id: e.target.value };
+                                setValues(next);
+                                appliquerFiltres(next);
+                            }}
+                            className="phaos-input text-xs"
+                        >
+                            <option value="">Tous les départements</option>
+                            {departements.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                    {d.libelle}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label className="phaos-label">Poste</label>
+                        <select
+                            value={values.poste_id}
+                            onChange={(e) => {
+                                const next = { ...values, poste_id: e.target.value };
+                                setValues(next);
+                                appliquerFiltres(next);
+                            }}
+                            className="phaos-input text-xs"
+                        >
+                            <option value="">Tous les postes</option>
+                            {postes.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                    {p.libelle}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label className="phaos-label">Date min</label>
+                        <input
+                            type="date"
+                            value={values.date_min}
+                            onChange={(e) => {
+                                const next = { ...values, date_min: e.target.value };
+                                setValues(next);
+                                appliquerFiltres(next);
+                            }}
+                            className="phaos-input text-xs"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="phaos-label">Date max</label>
+                        <input
+                            type="date"
+                            value={values.date_max}
+                            onChange={(e) => {
+                                const next = { ...values, date_max: e.target.value };
+                                setValues(next);
+                                appliquerFiltres(next);
+                            }}
+                            className="phaos-input text-xs"
+                        />
+                    </div>
+
+                    <div className="sm:col-span-2 lg:col-span-6 flex justify-end">
+                        <button
+                            type="button"
+                            onClick={reinitialiserFiltres}
+                            className="text-xs font-semibold text-slate-600 hover:text-phaos-orange px-3 py-1.5"
+                        >
+                            Réinitialiser les filtres
                         </button>
                     </div>
                 </div>
@@ -197,6 +338,16 @@ export default function ValidationsAbsences({ demandes = [], filtre = 'a_traiter
                                                         <div className="font-bold text-phaos-navy">
                                                             {d.collaborateur}
                                                         </div>
+                                                        {d.matricule && (
+                                                            <div className="text-[11px] text-slate-500">
+                                                                {d.matricule}
+                                                            </div>
+                                                        )}
+                                                        {(d.departement || d.poste) && (
+                                                            <div className="text-[11px] text-slate-400">
+                                                                {[d.departement, d.poste].filter(Boolean).join(' • ')}
+                                                            </div>
+                                                        )}
                                                         {d.hors_delai && (
                                                             <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">
                                                                 <AlertTriangle size={11} />
@@ -242,9 +393,6 @@ export default function ValidationsAbsences({ demandes = [], filtre = 'a_traiter
                                                                 {d.heure_debut} - {d.heure_fin}
                                                             </div>
                                                         )}
-                                                        {/* <span className="mt-1 inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[11px]">
-                                                            {d.nombre_jours} jour(s)
-                                                        </span> */}
                                                     </td>
 
                                                     {/* Intérim & Passation */}
