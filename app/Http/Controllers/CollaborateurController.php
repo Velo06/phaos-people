@@ -190,8 +190,14 @@ class CollaborateurController extends Controller
                 'date_fin' => $validated['date_fin'] ?? null,
             ]);
 
-            // 5 bis. Initialisation dans `solde_conge` pour l'année d'entrée (ou année courante)
+            // 5 bis. Initialisation dans `solde_conge` pour l'année d'entrée
+            $paramsConges = app(\App\Services\ParametresCongesService::class)->lire();
             $anneeConge = (int) \Carbon\Carbon::parse($validated['date_entree'])->year;
+
+            $soldeInitialDefaut = (float) ($paramsConges['solde_initial'] ?? 0);
+            $soldeAcquisInitial = array_key_exists('solde_acquis_initial', $validated) && $validated['solde_acquis_initial'] !== null
+                ? (float) $validated['solde_acquis_initial']
+                : $soldeInitialDefaut;
 
             DB::table('solde_conge')->updateOrInsert(
                 [
@@ -199,7 +205,7 @@ class CollaborateurController extends Controller
                     'annee' => $anneeConge,
                 ],
                 [
-                    'solde_acquis' => (float) ($validated['solde_acquis_initial'] ?? 24),
+                    'solde_acquis' => $soldeAcquisInitial,
                     'solde_pris' => 0,
                     'reliquat_precedent' => (float) ($validated['reliquat_precedent'] ?? 0),
                 ]

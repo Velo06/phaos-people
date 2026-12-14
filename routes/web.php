@@ -19,6 +19,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\RhDashboardController;
 use App\Http\Controllers\DirectionDashboardController;
 use App\Http\Controllers\RhCollaborateurDetailController;
+use App\Http\Controllers\ParametrageCongesController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -250,5 +251,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/onboarding/supports/{supportId}/telecharger', [OnboardingController::class, 'telechargerSupport'])
     ->name('onboarding.support.telecharger');
 });
+Route::middleware(['auth', /* middleware ou gate RH */])
+    ->prefix('rh/parametrage-conges')
+    ->name('rh.parametrage.conges.')
+    ->group(function () {
+        Route::get('/', [ParametrageCongesController::class, 'index'])->name('index');
+        Route::put('/', [ParametrageCongesController::class, 'update'])->name('update');
+    });
 
 require __DIR__.'/auth.php';
