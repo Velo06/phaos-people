@@ -25,17 +25,22 @@ class DashboardController extends Controller
 
     $roleCode = strtoupper(trim((string) ($user?->role?->code ?? '')));
 
-    // 1. Direction / Administration générale
-    if (in_array($roleCode, ['DIRECTION', 'DG', 'ADMIN', 'ADMINISTRATEUR'], true)) {
+    // 1. Direction générale uniquement
+    if (in_array($roleCode, ['DIRECTION', 'DG'], true)) {
         return $this->direction();
     }
 
-    // 2. Ressources Humaines
+    // 2. Admin système -> dashboard collaborateur
+    if (in_array($roleCode, ['ADMINSYS', 'ADMIN_SYS', 'ADMIN', 'ADMINISTRATEUR'], true)) {
+        return $this->collaborateur();
+    }
+
+    // 3. Ressources Humaines
     if (in_array($roleCode, ['RH', 'RESSOURCES_HUMAINES'], true)) {
         return $this->rh();
     }
 
-    // 3. Chef hiérarchique (par rôle MANAGER / CHEF_HIERARCHIQUE ou s'il encadre au moins un collaborateur)
+    // 4. Chef hiérarchique
     $estManagerParRole = in_array($roleCode, ['MANAGER', 'CHEF_HIERARCHIQUE', 'CHEF HIERARCHIQUE'], true);
     $aDesSubordonnes = $user && $user->id_personnel
         && Personnel::where('id_chef_hierarchique', (int) $user->id_personnel)->exists();
@@ -44,7 +49,7 @@ class DashboardController extends Controller
         return $this->chefHierarchique();
     }
 
-    // 4. Collaborateur par défaut
+    // 5. Collaborateur par défaut
     return $this->collaborateur();
 }
 
@@ -153,7 +158,7 @@ class DashboardController extends Controller
 
     public function collaborateur()
     {
-        $this->autoriserRoleDashboard(['COLLAB']);
+        $this->autoriserRoleDashboard(['COLLAB', 'ADMINSYS', 'ADMIN_SYS', 'ADMIN', 'ADMINISTRATEUR']);
         $utilisateur = auth()->user(); // App\Models\Utilisateur
         $idPersonnel = (int) $utilisateur->id_personnel;
         $annee = Carbon::today()->year;

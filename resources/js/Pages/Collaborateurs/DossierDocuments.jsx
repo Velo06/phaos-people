@@ -165,7 +165,7 @@ export default function DossierDocuments({
     const handleApprouver = (idDocument) => {
         setActionDocId(idDocument);
         router.post(
-            route('collaborateurs.documents.approuver', {
+            route('collaborateur.documents.approuver', {
                 idPersonnel: personnel.id,
                 idDocument,
             }),
@@ -357,73 +357,51 @@ export default function DossierDocuments({
                                                                             key={doc.id}
                                                                             className="inline-flex flex-wrap items-center gap-2 rounded-md bg-sky-50 px-2.5 py-1.5 text-xs"
                                                                         >
-                                                                            <a
-                                                                                href={`/storage/${doc.chemin_fichier}`}
-                                                                                target="_blank"
-                                                                                rel="noopener noreferrer"
-                                                                                onClick={() => {
-                                                                                    if (
-                                                                                        permissions.peutLireEtApprouver &&
-                                                                                        estOrigineEntreprise &&
-                                                                                        !estLu
-                                                                                    ) {
-                                                                                        handleMarquerLu(doc.id);
-                                                                                    }
-                                                                                }}
-                                                                                className="inline-flex items-center gap-1.5 font-semibold text-orange-600 hover:underline"
-                                                                            >
-                                                                                <FileCheck size={13} />
-                                                                                <span>
-                                                                                    {docsFournis.length > 1
-                                                                                        ? `Pièce #${idx + 1}`
-                                                                                        : 'Consulter'}
-                                                                                </span>
-                                                                                <ExternalLink size={11} />
-                                                                            </a>
 
-                                                                            {/* Statut Lu / Approuvé pour les documents entreprise */}
-                                                                            {estOrigineEntreprise && (
-                                                                                <>
-                                                                                    {estApprouve ? (
-                                                                                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                                                                                            <ShieldCheck size={12} />
-                                                                                            Approuvé le {formatDateHeure(doc.date_approbation)}
-                                                                                        </span>
-                                                                                    ) : estLu ? (
-                                                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800 bg-sky-100 px-2 py-0.5 rounded-full">
-                                                                                            Lu le {formatDateHeure(doc.date_lecture)} — À approuver
-                                                                                        </span>
-                                                                                    ) : (
-                                                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
-                                                                                            Non lu
-                                                                                        </span>
+                                                                                    {/* Statut & action document entreprise */}
+                                                                                    {estOrigineEntreprise && (
+                                                                                        <>
+                                                                                            {estApprouve ? (
+                                                                                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                                                                                                    <ShieldCheck size={12} />
+                                                                                                    Approuvé le {formatDateHeure(doc.date_approbation)}
+                                                                                                </span>
+                                                                                            ) : estLu ? (
+                                                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800 bg-sky-100 px-2 py-0.5 rounded-full">
+                                                                                                    Lu le {formatDateHeure(doc.date_lecture)} — À approuver
+                                                                                                </span>
+                                                                                            ) : (
+                                                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                                                                                                    Non lu
+                                                                                                </span>
+                                                                                            )}
+
+                                                                                            {permissions.peutLireEtApprouver && !estApprouve && (
+                                                                                                <Link
+                                                                                                    href={route('collaborateur.documents.formulaire', {
+                                                                                                        idPersonnel: personnel.id,
+                                                                                                        idDocument: doc.id,
+                                                                                                    })}
+                                                                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#004B87] text-white text-[11px] font-bold hover:bg-[#003663] transition-colors"
+                                                                                                >
+                                                                                                    <span>Lire et remplir le formulaire</span>
+                                                                                                    <ExternalLink size={11} />
+                                                                                                </Link>
+                                                                                            )}
+
+                                                                                            {doc.statut_circuit === 'SIGNE_DIRECTION' && (
+                                                                                                <a
+                                                                                                    href={route('collaborateur.documents.telecharger-signe', {
+                                                                                                        idPersonnel: personnel.id,
+                                                                                                        idDocument: doc.id,
+                                                                                                    })}
+                                                                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 transition-colors"
+                                                                                                >
+                                                                                                    <span>Télécharger signé</span>
+                                                                                                </a>
+                                                                                            )}
+                                                                                        </>
                                                                                     )}
-
-                                                                                    {permissions.peutLireEtApprouver && !estLu && (
-                                                                                        <button
-                                                                                            type="button"
-                                                                                            disabled={actionDocId === doc.id}
-                                                                                            onClick={() => handleMarquerLu(doc.id)}
-                                                                                            className="text-[11px] font-bold text-[#004B87] hover:underline"
-                                                                                        >
-                                                                                            Marquer comme lu
-                                                                                        </button>
-                                                                                    )}
-
-                                                                                    {permissions.peutLireEtApprouver &&
-                                                                                        estLu &&
-                                                                                        !estApprouve && (
-                                                                                            <button
-                                                                                                type="button"
-                                                                                                disabled={actionDocId === doc.id}
-                                                                                                onClick={() => handleApprouver(doc.id)}
-                                                                                                className="px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 disabled:opacity-50"
-                                                                                            >
-                                                                                                Approuver
-                                                                                            </button>
-                                                                                        )}
-                                                                                </>
-                                                                            )}
 
                                                                             {permissions.peutModifierExistantsRh &&
                                                                                 estOrigineCollaborateur && (

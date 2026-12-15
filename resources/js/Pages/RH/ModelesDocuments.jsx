@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import { Download, FileText, Upload } from 'lucide-react';
+import { Check, Copy, Download, FileText, Upload } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
-export default function ModelesDocuments({ typesDocuments = [], variablesDisponibles = [] }) {
+export default function ModelesDocuments({
+    typesDocuments = [],
+    variablesDisponibles = [],
+    variablesParType = {},
+}) {
     const { flash, errors } = usePage().props;
     const [filesByType, setFilesByType] = useState({});
     const [uploadingId, setUploadingId] = useState(null);
+    const [copiedTag, setCopiedTag] = useState(null);
 
     const handleFileChange = (idType, file) => {
         setFilesByType((prev) => ({
@@ -33,6 +38,16 @@ export default function ModelesDocuments({ typesDocuments = [], variablesDisponi
             },
             onFinish: () => setUploadingId(null),
         });
+    };
+
+    const copierBalise = async (tag) => {
+        try {
+            await navigator.clipboard.writeText(tag);
+            setCopiedTag(tag);
+            setTimeout(() => setCopiedTag(null), 1500);
+        } catch {
+            // Ignorer si le presse-papiers n'est pas disponible
+        }
     };
 
     return (
@@ -67,23 +82,6 @@ export default function ModelesDocuments({ typesDocuments = [], variablesDisponi
                     </div>
                 )}
 
-                {/* Aide-mémoire variables */}
-                <div className="phaos-card space-y-2">
-                    <h2 className="text-xs font-bold text-phaos-navy uppercase tracking-wider">
-                        Balises disponibles dans vos fichiers .docx
-                    </h2>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                        {variablesDisponibles.map((tag) => (
-                            <code
-                                key={tag}
-                                className="px-2.5 py-1 rounded bg-slate-100 text-slate-800 text-xs font-mono border border-slate-200"
-                            >
-                                {tag}
-                            </code>
-                        ))}
-                    </div>
-                </div>
-
                 {/* Liste des types de documents entreprise */}
                 <div className="phaos-card divide-y divide-slate-100">
                     {typesDocuments.length === 0 ? (
@@ -92,15 +90,16 @@ export default function ModelesDocuments({ typesDocuments = [], variablesDisponi
                         </p>
                     ) : (
                         typesDocuments.map((typeDoc) => {
-                            const modele = typeDoc.modele_entreprise;
+                            const modele = typeDoc.modele_entreprise ?? typeDoc.modeleEntreprise;
                             const fichierSelectionne = filesByType[typeDoc.id];
+                            const varsType = variablesParType[typeDoc.id] || [];
 
                             return (
                                 <div
                                     key={typeDoc.id}
                                     className="py-4 first:pt-1 last:pb-1 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
                                 >
-                                    <div className="space-y-1">
+                                    <div className="space-y-1.5">
                                         <div className="flex items-center gap-2">
                                             <FileText size={16} className="text-phaos-navy" />
                                             <span className="font-semibold text-sm text-slate-800">
@@ -116,6 +115,20 @@ export default function ModelesDocuments({ typesDocuments = [], variablesDisponi
                                             <p className="text-xs text-amber-700 font-medium">
                                                 Aucun modèle .docx importé pour le moment
                                             </p>
+                                        )}
+
+                                        {varsType.length > 0 && (
+                                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                                {varsType.map((v) => (
+                                                    <span
+                                                        key={v.cle}
+                                                        className="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600"
+                                                        title={`${v.libelle} (${v.etape})`}
+                                                    >
+                                                        {v.balise}
+                                                    </span>
+                                                ))}
+                                            </div>
                                         )}
                                     </div>
 

@@ -36,6 +36,7 @@ return new class extends Migration
             $table->enum('statut', ['actif', 'inactif', 'suspendu'])->default('actif');
             $table->timestamp('date_heure_creation_dossier')->useCurrent();
             $table->date('date_entree')->nullable();
+            $table->string('signature')->nullable();
         });
 
         // Contrainte métier pour empêcher un collaborateur d'être son propre chef

@@ -18,7 +18,7 @@ class Personnel extends Model
         'faite_a', 'faite_le', 'sexe', 'id_situation_matrimoiniale',
         'id_poste_actuel', 'id_chef_hierarchique', 'id_departement',
         'matricule', 'contact', 'email', 'contact_pro', 'email_pro',
-        'nbr_pers_charge', 'statut', 'date_entree'
+        'nbr_pers_charge', 'statut', 'date_entree', 'signature'
     ];
 
     // Relations

@@ -8,7 +8,6 @@ use App\Http\Controllers\DirectionController;
 use App\Http\Controllers\AbsenceController;
 use App\Http\Controllers\ValidationAbsenceController;
 use App\Http\Controllers\DossierCollaborateurController;
-use App\Http\Controllers\ModeleDocumentController;
 use App\Http\Controllers\CompteCollaborateurController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\RhOnboardingController;
@@ -21,6 +20,7 @@ use App\Http\Controllers\DirectionDashboardController;
 use App\Http\Controllers\RhCollaborateurDetailController;
 use App\Http\Controllers\ParametrageCongesController;
 use App\Http\Controllers\ImportCollaborateursController;
+use App\Http\Controllers\ModeleDocumentController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -77,12 +77,6 @@ Route::middleware(['auth'])->group(function () {
         '/collaborateurs/{idPersonnel}/dossier/telecharger',
         [DossierCollaborateurController::class, 'telechargerDossier']
     )->name('collaborateurs.dossier.telecharger');
-    Route::get('/rh/modeles-documents', [ModeleDocumentController::class, 'index'])
-        ->name('rh.modeles-documents.index');
-    Route::post('/rh/modeles-documents/{idTypeDocument}', [ModeleDocumentController::class, 'store'])
-        ->name('rh.modeles-documents.store');
-    Route::get('/rh/modeles-documents/{idTypeDocument}/telecharger', [ModeleDocumentController::class, 'telecharger'])
-        ->name('rh.modeles-documents.telecharger');
 });
 
 
@@ -267,10 +261,54 @@ Route::middleware(['auth', /* votre middleware ou gate RH */])
         Route::post('/collaborateurs/import-csv', [ImportCollaborateursController::class, 'store'])
             ->name('collaborateur.import.csv');
     });
-Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/marquer-lu', [DossierCollaborateurController::class, 'marquerLu'])
-    ->name('collaborateurs.documents.marquer-lu');
+// Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/marquer-lu', [DossierCollaborateurController::class, 'marquerLu'])
+//     ->name('collaborateurs.documents.marquer-lu');
 
-Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/approuver', [DossierCollaborateurController::class, 'approuver'])
-    ->name('collaborateurs.documents.approuver');
+// Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/approuver', [DossierCollaborateurController::class, 'approuver'])
+//     ->name('collaborateurs.documents.approuver');
+// Route::middleware(['auth'])->group(function () {
+//     // Collaborateur : lecture, approbation et téléchargement du document signé
+//     Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/lu', [DossierCollaborateurController::class, 'marquerLu'])
+//         ->name('collaborateur.documents.lu');
+    Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/approuver', [DossierCollaborateurController::class, 'approuver'])
+        ->name('collaborateur.documents.approuver');
+    Route::get('/collaborateurs/{idPersonnel}/documents/{idDocument}/telecharger-signe', [DossierCollaborateurController::class, 'telechargerSigne'])
+        ->name('collaborateur.documents.telecharger-signe');
+
+//     // RH : transmission à la Direction
+//     Route::post('/rh/collaborateurs/{idPersonnel}/documents/{idDocument}/transmettre-direction', [DossierCollaborateurController::class, 'transmettreDirection'])
+//         ->name('rh.documents.transmettre-direction');
+
+//     // Direction : enregistrement de la signature et signature du document
+//     Route::post('/direction/signature', [DossierCollaborateurController::class, 'enregistrerSignatureDirection'])
+//         ->name('direction.signature.store');
+//     Route::post('/direction/collaborateurs/{idPersonnel}/documents/{idDocument}/signer', [DossierCollaborateurController::class, 'signerDirection'])
+//         ->name('direction.documents.signer');
+// });
+
+// Route::get('/direction/documents', [DossierCollaborateurController::class, 'indexDirection'])
+//     ->name('direction.documents.index');
+
+Route::get('/rh/modeles-documents/index', [ModeleDocumentController::class, 'index'])->name('rh.modeles-documents.index');
+Route::post('/rh/modeles-documents/{idTypeDocument}', [ModeleDocumentController::class, 'store'])->name('rh.modeles-documents.store');
+Route::post('/rh/modeles-documents/telecharger', [ModeleDocumentController::class, 'telecharger'])->name('rh.modeles-documents.telecharger');
+Route::get('/collaborateurs/{idPersonnel}/documents/{idDocument}/formulaire', [DossierCollaborateurController::class, 'afficherFormulaireDocument'])
+    ->name('collaborateur.documents.formulaire');
+// RH : Liste centralisée des documents à transmettre à la Direction
+Route::get('/rh/documents-entreprise/transmissions', [DossierCollaborateurController::class, 'indexTransmissionsRh'])
+    ->name('rh.documents.transmissions');
+
+Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/transmettre-direction', [DossierCollaborateurController::class, 'transmettreDirection'])
+    ->name('collaborateurs.documents.transmettre-direction');
+
+// Direction : Liste, gestion de la signature et signature des documents
+Route::get('/direction/documents-a-signer', [DossierCollaborateurController::class, 'indexDirection'])
+    ->name('direction.documents.index');
+
+Route::post('/direction/signature', [DossierCollaborateurController::class, 'enregistrerSignatureDirection'])
+    ->name('direction.signature.store');
+
+Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/signer-direction', [DossierCollaborateurController::class, 'signerDirection'])
+    ->name('direction.documents.signer');
 
 require __DIR__.'/auth.php';

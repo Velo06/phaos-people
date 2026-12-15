@@ -17,10 +17,32 @@ class DocumentCollaborateur extends Model
         'observation',
         'date_lecture',
         'date_approbation',
+        'statut_circuit',
+        'date_lecture',
+        'date_approbation',
+        'date_transmission_direction',
+        'date_signature_direction',
+        'id_signataire_direction',
+        'fichier_signe',
     ];
 
     public function typeDocument()
     {
         return $this->belongsTo(TypeDocument::class, 'id_type_document');
+    }
+
+    public function variables()
+    {
+        return $this->hasMany(DocumentVariable::class, 'id_document')->orderBy('id');
+    }
+
+    public function personnel()
+    {
+        return $this->belongsTo(Personnel::class, 'id_personnel');
+    }
+
+    public function signataireDirection()
+    {
+        return $this->belongsTo(Personnel::class, 'id_personnel');
     }
 }

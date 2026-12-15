@@ -4,12 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\ModeleDocumentEntreprise;
 use App\Models\TypeDocument;
+use App\Services\DocumentEntrepriseCircuitService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class ModeleDocumentController extends Controller
 {
+    public function __construct(
+        private readonly DocumentEntrepriseCircuitService $circuitService
+    ) {}
+
     private function estRh($user): bool
     {
         if (!$user) {
@@ -33,16 +39,6 @@ class ModeleDocumentController extends Controller
 
         return Inertia::render('RH/ModelesDocuments', [
             'typesDocuments' => $typesEntreprise,
-            'variablesDisponibles' => [
-                '${nom}',
-                '${prenom}',
-                '${nom_complet}',
-                '${matricule}',
-                '${poste}',
-                '${departement}',
-                '${date_entree}',
-                '${date_generation}',
-            ],
         ]);
     }
 
@@ -53,8 +49,15 @@ class ModeleDocumentController extends Controller
         }
 
         $request->validate([
-            'modele' => 'required|file|mimes:docx|max:10240',
+            'modele' => ['required', 'file', 'mimes:docx,zip', 'max:10240'],
         ]);
+
+        $file = $request->file('modele');
+        if (strtolower((string) $file->getClientOriginalExtension()) !== 'docx') {
+            return back()->withErrors([
+                'modele' => 'Le fichier doit obligatoirement avoir l’extension .docx.',
+            ]);
+        }
 
         $typeDoc = TypeDocument::findOrFail((int) $idTypeDocument);
 
@@ -62,25 +65,27 @@ class ModeleDocumentController extends Controller
             return back()->with('error', 'Ce type de document n\'est pas d\'origine entreprise.');
         }
 
-        $file = $request->file('modele');
         $dossier = 'modeles_documents_entreprise';
         $nomStockage = 'type_' . $typeDoc->id . '_' . now()->format('YmdHis') . '.docx';
         $chemin = $file->storeAs($dossier, $nomStockage, 'local');
 
-        $existant = ModeleDocumentEntreprise::where('id_type_document', $typeDoc->id)->first();
-        if ($existant && $existant->chemin_fichier && Storage::disk('local')->exists($existant->chemin_fichier)) {
-            Storage::disk('local')->delete($existant->chemin_fichier);
-        }
+        $ancienChemin = ModeleDocumentEntreprise::where('id_type_document', $typeDoc->id)->value('chemin_fichier');
 
-        ModeleDocumentEntreprise::updateOrCreate(
-            ['id_type_document' => $typeDoc->id],
-            [
-                'nom_fichier_original' => $file->getClientOriginalName(),
-                'chemin_fichier' => $chemin,
-                'modifie_par' => auth()->id(),
-                'date_modification' => now(),
-            ]
-        );
+        DB::transaction(function () use ($typeDoc, $file, $chemin) {
+            ModeleDocumentEntreprise::updateOrCreate(
+                ['id_type_document' => $typeDoc->id],
+                [
+                    'nom_fichier_original' => $file->getClientOriginalName(),
+                    'chemin_fichier' => $chemin,
+                    'modifie_par' => auth()->id(),
+                    'date_modification' => now(),
+                ]
+            );
+        });
+
+        if ($ancienChemin && $ancienChemin !== $chemin && Storage::disk('local')->exists($ancienChemin)) {
+            Storage::disk('local')->delete($ancienChemin);
+        }
 
         return back()->with('success', "Le modèle `.docx` pour « {$typeDoc->libelle} » a été enregistré.");
     }

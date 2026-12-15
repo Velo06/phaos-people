@@ -21,6 +21,11 @@ return new class extends Migration
             $table->text('observation')->nullable();
             $table->timestamp('date_lecture')->nullable();
             $table->timestamp('date_approbation')->nullable();
+            $table->string('statut_circuit', 40)->default('GENERE');
+            $table->timestamp('date_transmission_direction')->nullable();
+            $table->timestamp('date_signature_direction')->nullable();
+            $table->unsignedBigInteger('id_signataire_direction')->nullable();
+            $table->string('fichier_signe', 500)->nullable();
 
             // Un seul document actif par type pour un collaborateur donné
             $table->unique(['id_personnel', 'id_type_document']);

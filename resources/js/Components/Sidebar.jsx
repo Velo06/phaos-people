@@ -96,6 +96,9 @@ const Sidebar = React.memo(({ authUser }) => {
                             <Link href="/rh/parametrage-conges" className={getLinkClass('/rh/parametrage-conges')}>
                                 <span>Param&eacute;trage cong&eacute;s</span>
                             </Link>
+                            <Link href="/rh/documents-entreprise/transmissions" className={getLinkClass('/rh/documents-entreprise/transmissions')}>
+                                <span>Transmission documents &agrave; signer</span>
+                            </Link>
                         </div>
                     )}
 
@@ -111,6 +114,9 @@ const Sidebar = React.memo(({ authUser }) => {
                         <div className="pt-2">
                             <Link href="/direction/comptes-a-valider" className={getLinkClass('/direction/comptes-a-valider')}>
                                 <span>Comptes Collaborateurs a valider</span>
+                            </Link>
+                            <Link href="/direction/documents-a-signer" className={getLinkClass('/direction/documents-a-signer')}>
+                                <span>Documents &agrave; signer</span>
                             </Link>
                         </div>
                     )}
