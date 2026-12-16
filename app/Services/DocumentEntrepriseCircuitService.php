@@ -31,7 +31,7 @@ class DocumentEntrepriseCircuitService
         'signataire_direction',
         'date_signature',
         'signature_direction',
-        'signature_direction_image',
+        'signature_image',
     ];
 
     public function estVariableSysteme(string $cle): bool
@@ -166,52 +166,83 @@ class DocumentEntrepriseCircuitService
      * Régénère le fichier .docx en injectant toutes les variables enregistrées.
      */
     public function regenererDocx(
-        DocumentCollaborateur $document,
-        string $cheminModeleAbsolu,
-        string $cheminSortieAbsolu
-    ): void {
-        $document->loadMissing(['personnel.posteActuel', 'personnel.departement', 'signataireDirection']);
+    DocumentCollaborateur $document,
+    string $cheminModeleAbsolu,
+    string $cheminSortieAbsolu
+): void {
+    $document->loadMissing([
+        'personnel.posteActuel',
+        'personnel.departement',
+        'signataireDirection',
+    ]);
 
-        $valeursDb = DocumentVariable::where('id_document', $document->id)
-            ->pluck('valeur', 'cle')
-            ->all();
+    $valeursDb = DocumentVariable::where('id_document', $document->id)
+        ->pluck('valeur', 'cle')
+        ->all();
 
-        $valeursSysteme = $this->construireValeursSysteme($document, $document->personnel, Carbon::now());
+    $valeursSysteme = $this->construireValeursSysteme(
+        $document,
+        $document->personnel,
+        Carbon::now()
+    );
 
-        $valeursFinales = [];
-        foreach (array_merge($valeursSysteme, $valeursDb) as $cle => $val) {
-            $valeursFinales[str_replace('.', '_', (string) $cle)] = $val !== null ? (string) $val : '';
-        }
-
-        $dossierSortie = dirname($cheminSortieAbsolu);
-        if (!is_dir($dossierSortie)) {
-            mkdir($dossierSortie, 0755, true);
-        }
-
-        $processor = new TemplateProcessor($cheminModeleAbsolu);
-        $processor->setValues($valeursFinales);
-
-        $signataire = $document->signataireDirection;
-        if (
-            $document->statut_circuit === 'SIGNE_DIRECTION'
-            && $signataire
-            && !empty($signataire->signature)
-            && Storage::disk('local')->exists($signataire->signature)
-        ) {
-            try {
-                $processor->setImageValue('signature_direction', [
-                    'path' => Storage::disk('local')->path($signataire->signature),
-                    'width' => 140,
-                    'height' => 60,
-                    'ratio' => true,
-                ]);
-            } catch (\Throwable) {
-                // Ignorer si le modèle n'a pas de balise image dédiée
-            }
-        }
-
-        $processor->saveAs($cheminSortieAbsolu);
+    $valeursFinales = [];
+    foreach (array_merge($valeursSysteme, $valeursDb) as $cle => $val) {
+        $cleNormalisee = str_replace('.', '_', (string) $cle);
+        $valeursFinales[$cleNormalisee] = $val !== null ? (string) $val : '';
     }
+
+    // Ne pas écraser les balises d'image de signature avec setValues() avant setImageValue()
+    $valeursTexte = array_diff_key($valeursFinales, [
+        'signature_image' => true,
+        'signature_direction_image' => true,
+        'signature_direction' => true,
+    ]);
+
+    $dossierSortie = dirname($cheminSortieAbsolu);
+    if (!is_dir($dossierSortie)) {
+        mkdir($dossierSortie, 0755, true);
+    }
+
+    $processor = new TemplateProcessor($cheminModeleAbsolu);
+    $processor->setValues($valeursTexte);
+
+    $signataire = $document->signataireDirection;
+
+    \Illuminate\Support\Facades\Log::info('Test signature DOCX', [
+        'doc_id' => $document->id,
+        'statut' => $document->statut_circuit,
+        'chemin_sortie' => $cheminSortieAbsolu,
+        'signataire_trouve' => (bool) $signataire,
+        'signature_path' => $signataire?->signature,
+        'signature_existe' => $signataire?->signature
+            ? Storage::disk('local')->exists($signataire->signature)
+            : false,
+    ]);
+
+    if (
+        $document->statut_circuit === 'SIGNE_DIRECTION'
+        && $signataire
+        && !empty($signataire->signature)
+        && Storage::disk('local')->exists($signataire->signature)
+    ) {
+        try {
+            $processor->setImageValue('signature_image', [
+                'path' => Storage::disk('local')->path($signataire->signature),
+                'width' => 140,
+                'height' => 60,
+                'ratio' => true,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Échec insertion signature_image', [
+                'document_id' => $document->id,
+                'erreur' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    $processor->saveAs($cheminSortieAbsolu);
+}
 
     private function construireValeursSysteme(
         DocumentCollaborateur $document,

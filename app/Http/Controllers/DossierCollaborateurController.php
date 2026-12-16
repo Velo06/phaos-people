@@ -127,10 +127,10 @@ class DossierCollaborateurController extends Controller
     $templateProcessor = new TemplateProcessor($cheminModeleAbsolu);
     $templateProcessor->setValues($valeursFormatees);
 
-    // Si le modèle .docx contient une balise image ${signature_direction_image} et que le signataire a une signature
+    // Si le modèle .docx contient une balise image ${signature_image} et que le signataire a une signature
     if ($signataire && !empty($signataire->signature) && Storage::disk('local')->exists($signataire->signature)) {
         $cheminSignatureAbsolu = Storage::disk('local')->path($signataire->signature);
-        foreach (['signature_direction_image', 'signature.direction_image'] as $baliseImg) {
+        foreach (['signature_image', 'signature.direction_image'] as $baliseImg) {
             try {
                 $templateProcessor->setImageValue($baliseImg, [
                     'path' => $cheminSignatureAbsolu,

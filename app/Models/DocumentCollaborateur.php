@@ -43,6 +43,6 @@ class DocumentCollaborateur extends Model
 
     public function signataireDirection()
     {
-        return $this->belongsTo(Personnel::class, 'id_personnel');
+        return $this->belongsTo(Personnel::class, 'id_signataire_direction');
     }
 }
