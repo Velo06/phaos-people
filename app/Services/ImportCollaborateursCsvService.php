@@ -484,4 +484,11 @@ private function resoudreOuCreerCompetence(string $valeur): ?int
     {
         return preg_replace('/^\xEF\xBB\xBF/', '', $texte) ?? $texte;
     }
+
+    private function normaliserCleOuValeur(string $texte): string
+    {
+        // Supprime les espaces superflus et met en minuscules UTF-8 en préservant les accents
+        $clean = preg_replace('/\s+/u', ' ', trim($texte));
+        return mb_strtolower((string) $clean, 'UTF-8');
+    }
 }

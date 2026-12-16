@@ -2,10 +2,10 @@ import React from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Activity,
-    AlertTriangle,
     ArrowRight,
     CheckSquare,
     Clock,
+    FileSignature,
     Rocket,
     UserCheck,
 } from 'lucide-react';
@@ -18,12 +18,12 @@ export default function Direction({
     onboardingSummary = {},
     absenteismeSummary = {},
     comptesSummary = {},
+    signatureDocumentsSummary = {},
 }) {
     const { peutValiderAbsences } = usePage().props;
-    
+
     const {
         a_valider_count = 0,
-        dernieres_demandes = [],
     } = validationsSummary;
 
     const {
@@ -45,8 +45,24 @@ export default function Direction({
         en_attente_count: comptesEnAttenteCount = 0,
         valides_count: comptesValidesCount = 0,
         total_count: comptesTotalCount = 0,
-        derniers_comptes = [],
     } = comptesSummary;
+
+    const {
+        a_signer_count: aSignerDirectionCount = 0,
+    } = signatureDocumentsSummary;
+
+    const hrefSignatureDocuments = (() => {
+        if (typeof route === 'function') {
+            for (const name of 'direction.documents.index') {
+                try {
+                    return route(name);
+                } catch (_) {
+                    // Essayer le nom suivant
+                }
+            }
+        }
+        return '/direction/documents-a-signer';
+    })();
 
     return (
         <AuthenticatedLayout>
@@ -77,25 +93,71 @@ export default function Direction({
                     )}
                 </div>
 
-                {/* 4 Cartes KPI principales cliquables */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* Cartes KPI principales cliquables */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {/* 1. Demandes d'absence à valider */}
                     {peutValiderAbsences && (
+                        <Link
+                            href={route('absences.validations.index')}
+                            className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                        >
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="p-2.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+                                        <Clock size={18} />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
+                                            Demandes d'absence à valider
+                                        </h2>
+                                        <p className="text-[11px] text-slate-500">
+                                            Visa Direction & périmètre hiérarchique
+                                        </p>
+                                    </div>
+                                </div>
+                                <ArrowRight
+                                    size={16}
+                                    className="text-slate-400 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-transform"
+                                />
+                            </div>
+
+                            <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
+                                <span className="text-3xl font-extrabold text-phaos-navy">
+                                    {a_valider_count}
+                                </span>
+                                <span
+                                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                        a_valider_count > 0
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : 'bg-emerald-100 text-emerald-700'
+                                    }`}
+                                >
+                                    {a_valider_count > 0 ? 'À traiter' : 'À jour'}
+                                </span>
+                            </div>
+
+                            <div className="text-[11px] font-semibold text-orange-600">
+                                Ouvrir la file de validation →
+                            </div>
+                        </Link>
+                    )}
+
+                    {/* 2. Documents d'entreprise à signer */}
                     <Link
-                        href={route('absences.validations.index')}
+                        href={hrefSignatureDocuments}
                         className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
-                                <div className="p-2.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
-                                    <Clock size={18} />
+                                <div className="p-2.5 rounded-lg bg-orange-50 text-orange-600 border border-orange-200">
+                                    <FileSignature size={18} />
                                 </div>
                                 <div>
                                     <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
-                                        Demandes d'absence à valider
+                                        Documents à signer
                                     </h2>
                                     <p className="text-[11px] text-slate-500">
-                                        Visa Direction & périmètre hiérarchique
+                                        Transmis par les RH • Signature électronique
                                     </p>
                                 </div>
                             </div>
@@ -107,26 +169,25 @@ export default function Direction({
 
                         <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
                             <span className="text-3xl font-extrabold text-phaos-navy">
-                                {a_valider_count}
+                                {aSignerDirectionCount}
                             </span>
                             <span
                                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                                    a_valider_count > 0
-                                        ? 'bg-amber-100 text-amber-800'
+                                    aSignerDirectionCount > 0
+                                        ? 'bg-orange-100 text-orange-800'
                                         : 'bg-emerald-100 text-emerald-700'
                                 }`}
                             >
-                                {a_valider_count > 0 ? 'À traiter' : 'À jour'}
+                                {aSignerDirectionCount > 0 ? 'À signer' : 'À jour'}
                             </span>
                         </div>
 
                         <div className="text-[11px] font-semibold text-orange-600">
-                            Ouvrir la file de validation →
+                            Ouvrir l'interface de signature →
                         </div>
                     </Link>
-                    )}
 
-                    {/* 2. Suivi Onboarding */}
+                    {/* 3. Suivi Onboarding */}
                     <Link
                         href={route('direction.onboarding')}
                         className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
@@ -170,7 +231,7 @@ export default function Direction({
                         </div>
                     </Link>
 
-                    {/* 3. Suivi Taux d'Absentéisme */}
+                    {/* 4. Suivi Taux d'Absentéisme */}
                     <Link
                         href={route('direction.absenteisme')}
                         className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
@@ -212,7 +273,7 @@ export default function Direction({
                         </div>
                     </Link>
 
-                    {/* 4. Comptes collaborateurs à valider */}
+                    {/* 5. Comptes collaborateurs à valider */}
                     <Link
                         href="/direction/comptes-a-valider"
                         className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"

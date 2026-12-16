@@ -6,7 +6,9 @@ import {
     Calendar,
     CheckCircle2,
     Clock,
+    Download,
     FileCheck2,
+    FileText,
     FolderOpen,
     Plus,
     Rocket,
@@ -21,6 +23,7 @@ export default function Collaborateur({
     absencesSummary = {},
     dossierSummary = {},
     onboardingSummary = {},
+    documentsSummary = {},
 }) {
     const {
         solde_disponible = 0,
@@ -28,7 +31,6 @@ export default function Collaborateur({
         validees_count = 0,
         interims_a_venir_count = 0,
         validations_a_traiter_count = 0,
-        dernieres_en_cours = [],
     } = absencesSummary;
 
     const {
@@ -47,6 +49,17 @@ export default function Collaborateur({
         etapes_total: onboardingTotal = 0,
         prochaine_etape: prochaineEtapeOnboarding = null,
     } = onboardingSummary;
+
+    const {
+        a_lire_approuver_count = 0,
+        signes_telechargeables_count = 0,
+        total_count: docsTotalCount = 0,
+    } = documentsSummary;
+
+    const hrefDocuments =
+        typeof route === 'function' && collaborateur?.id
+            ? route('collaborateurs.dossier.show', collaborateur.id)
+            : '#';
 
     return (
         <AuthenticatedLayout>
@@ -110,8 +123,8 @@ export default function Collaborateur({
                     </Link>
                 )}
 
-                {/* 3 Cartes principales cliquables */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {/* Cartes principales cliquables */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
                     {/* Carte 1 : Demande & Validation d'Absence */}
                     <Link
                         href={route('absences.en-cours')}
@@ -175,7 +188,73 @@ export default function Collaborateur({
                         </div>
                     </Link>
 
-                    {/* Carte 2 : Complétude du Dossier RH */}
+                    {/* Carte 2 : Documents d'entreprise (Lire / Approuver / Télécharger) */}
+                    <Link
+                        href={hrefDocuments}
+                        className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                    >
+                        <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                                <div
+                                    className={`p-2.5 rounded-lg border ${
+                                        a_lire_approuver_count > 0
+                                            ? 'bg-orange-50 text-orange-600 border-orange-200'
+                                            : 'bg-sky-50 text-[#004B87] border-sky-200'
+                                    }`}
+                                >
+                                    <FileText size={18} />
+                                </div>
+                                <div>
+                                    <h2 className="text-sm font-bold text-phaos-navy group-hover:text-orange-600">
+                                        Documents Entreprise
+                                    </h2>
+                                    <p className="text-[11px] text-slate-500">
+                                        Lire, approuver & télécharger
+                                    </p>
+                                </div>
+                            </div>
+                            <ArrowRight
+                                size={16}
+                                className="text-slate-400 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-transform"
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-center">
+                            <div className="p-2 rounded-lg bg-orange-50/70">
+                                <div className="text-base font-bold text-orange-600">
+                                    {a_lire_approuver_count}
+                                </div>
+                                <div className="text-[10px] font-semibold text-orange-800">
+                                    À lire / approuver
+                                </div>
+                            </div>
+                            <div className="p-2 rounded-lg bg-emerald-50/70">
+                                <div className="text-base font-bold text-emerald-700">
+                                    {signes_telechargeables_count}
+                                </div>
+                                <div className="text-[10px] font-semibold text-emerald-800">
+                                    Signés (télécharger)
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] text-slate-600 pt-1">
+                            {a_lire_approuver_count > 0 ? (
+                                <span className="font-semibold text-orange-600">
+                                    {a_lire_approuver_count} document(s) en attente d'action
+                                </span>
+                            ) : (
+                                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                                    <Download size={12} />
+                                    {signes_telechargeables_count > 0
+                                        ? 'Documents signés disponibles'
+                                        : `${docsTotalCount} document(s) au dossier`}
+                                </span>
+                            )}
+                        </div>
+                    </Link>
+
+                    {/* Carte 3 : Complétude du Dossier RH */}
                     <Link
                         href={route('profile.edit')}
                         className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
@@ -238,7 +317,7 @@ export default function Collaborateur({
                         </div>
                     </Link>
 
-                    {/* Carte 3 : État Onboarding */}
+                    {/* Carte 4 : État Onboarding */}
                     <Link
                         href={route('onboarding.index')}
                         className="phaos-card group hover:border-orange-500 hover:shadow-md transition-all flex flex-col justify-between space-y-4"

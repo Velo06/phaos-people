@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CircuitValidation;
+use App\Models\DocumentCollaborateur;
 use App\Models\DemandeAbsence;
 use App\Models\Personnel;
 use App\Models\SoldeConge;
@@ -122,6 +123,24 @@ class DashboardController extends Controller
         // 4. COMPTES COLLABORATEURS À VALIDER
         $comptesSummary = $this->compterComptesEnAttente();
 
+        // 5. DOCUMENTS D'ENTREPRISE À SIGNER PAR LA DIRECTION
+        $docsASignerDirection = DocumentCollaborateur::with(['personnel', 'typeDocument'])
+            ->where('statut_circuit', 'TRANSMIS_DIRECTION')
+            ->whereHas('typeDocument', fn ($q) => $q->whereRaw("LOWER(TRIM(origine)) = 'entreprise'"))
+            ->orderByDesc('date_transmission_direction')
+            ->get();
+
+        $signatureDocumentsSummary = [
+            'a_signer_count' => $docsASignerDirection->count(),
+            'derniers_documents' => $docsASignerDirection->take(4)->map(fn ($d) => [
+                'id' => $d->id,
+                'id_personnel' => $d->id_personnel,
+                'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
+                'type_document' => $d->typeDocument?->libelle ?? $d->typeDocument?->nom ?? 'Document',
+                'date_transmission' => $d->date_transmission_direction,
+            ])->all(),
+        ];
+
         return Inertia::render('Dashboard/Direction', [
             'direction' => [
                 'nom_complet' => trim(($dir->prenom ?? '') . ' ' . ($dir->nom ?? '')),
@@ -153,6 +172,7 @@ class DashboardController extends Controller
                 'collaborateurs_absents_count' => $statsAbsenteisme['collaborateurs_concernes'],
             ],
             'comptesSummary' => $comptesSummary,
+            'signatureDocumentsSummary' => $signatureDocumentsSummary,
         ]);
     }
 
@@ -233,16 +253,40 @@ class DashboardController extends Controller
         // =========================================================================
         $onboardingSummary = $this->calculerEtatOnboarding($personnel);
 
+        // =========================================================================
+        // 4. DOCUMENTS D'ENTREPRISE (À LIRE / APPROUVER / TÉLÉCHARGER)
+        // =========================================================================
+        $docsEntrepriseCollab = DocumentCollaborateur::with('typeDocument')
+            ->where('id_personnel', $idPersonnel)
+            ->whereHas('typeDocument', fn ($q) => $q->whereRaw("LOWER(TRIM(origine)) = 'entreprise'"))
+            ->get();
+
+        $aLireApprouverCount = $docsEntrepriseCollab
+            ->filter(fn ($d) => in_array((string) $d->statut_circuit, ['GENERE', 'EN_COURS'], true))
+            ->count();
+
+        $signesTelechargeablesCount = $docsEntrepriseCollab
+            ->filter(fn ($d) => (string) $d->statut_circuit === 'SIGNE_DIRECTION')
+            ->count();
+
+        $documentsSummary = [
+            'a_lire_approuver_count' => $aLireApprouverCount,
+            'signes_telechargeables_count' => $signesTelechargeablesCount,
+            'total_count' => $docsEntrepriseCollab->count(),
+        ];
+
         return Inertia::render('Dashboard/Collaborateur', [
             'collaborateur' => [
                 'nom_complet' => trim(($personnel->prenom ?? '') . ' ' . ($personnel->nom ?? '')),
                 'matricule' => $personnel->matricule ?? null,
                 'poste' => $personnel->posteActuel?->libelle ?? $personnel->posteActuel?->nom ?? 'Collaborateur',
                 'service' => $personnel->departement?->libelle ?? $personnel->departement?->nom ?? null,
+                'id' => $personnel->id,
             ],
             'absencesSummary' => $absencesSummary,
             'dossierSummary' => $dossierSummary,
             'onboardingSummary' => $onboardingSummary,
+            'documentsSummary' => $documentsSummary,
         ]);
     }
 
@@ -661,6 +705,24 @@ public static function calculerCompletudeDossier($personnel, $typesDocumentsRequ
         $comptesEnAttente = $this->compterComptesEnAttente();
         $peutValiderAbsences = !empty($etapesRhIds);
 
+        // 6. DOCUMENTS D'ENTREPRISE À TRANSMETTRE À LA DIRECTION
+        $docsATransmettreDirection = DocumentCollaborateur::with(['personnel', 'typeDocument'])
+            ->where('statut_circuit', 'APPROUVE_COLLABORATEUR')
+            ->whereHas('typeDocument', fn ($q) => $q->whereRaw("LOWER(TRIM(origine)) = 'entreprise'"))
+            ->orderByDesc('date_approbation')
+            ->get();
+
+        $transmissionsDirectionSummary = [
+            'a_transmettre_count' => $docsATransmettreDirection->count(),
+            'derniers_documents' => $docsATransmettreDirection->take(4)->map(fn ($d) => [
+                'id' => $d->id,
+                'id_personnel' => $d->id_personnel,
+                'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
+                'type_document' => $d->typeDocument?->libelle ?? $d->typeDocument?->nom ?? 'Document',
+                'date_approbation' => $d->date_approbation,
+            ])->all(),
+        ];
+
         return Inertia::render('Dashboard/Rh', [
             'rh' => [
                 'nom_complet' => trim(($rh->prenom ?? '') . ' ' . ($rh->nom ?? '')),
@@ -701,6 +763,7 @@ public static function calculerCompletudeDossier($personnel, $typesDocumentsRequ
                 'total_effectif' => $nbTotal,
             ],
             'comptesSummary' => $comptesEnAttente,
+            'transmissionsDirectionSummary' => $transmissionsDirectionSummary,
         ]);
     }
 
