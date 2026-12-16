@@ -54,13 +54,6 @@ export default function ParametrageConges({ parametres = {} }) {
             <div className="max-w-5xl mx-auto space-y-6 pb-12">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4 gap-4">
                     <div>
-                        <Link
-                            href="/dashboard"
-                            className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
-                        >
-                            <ArrowLeft size={13} />
-                            <span>Retour au tableau de bord</span>
-                        </Link>
                         <h1 className="text-xl font-bold text-phaos-navy flex items-center gap-2">
                             <CalendarCog size={20} className="text-orange-600" />
                             <span>Paramétrage des congés</span>

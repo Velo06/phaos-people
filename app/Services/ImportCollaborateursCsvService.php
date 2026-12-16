@@ -35,10 +35,10 @@ class ImportCollaborateursCsvService
 
     $premiereLigne = $this->supprimerBom($premiereLigne);
     $delimiteur = substr_count($premiereLigne, ';') >= substr_count($premiereLigne, ',') ? ';' : ',';
-    $entetes = array_map(
-        fn ($col) => Str::of($this->supprimerBom((string) $col))->trim()->lower()->ascii()->replace(' ', '_')->toString(),
-        str_getcsv($premiereLigne, $delimiteur)
-    );
+    $entetes = array_map(function ($col) {
+        $norm = $this->normaliserCleOuValeur((string) $col);
+        return preg_replace('/\s+/u', '_', $norm) ?? $norm;
+    }, str_getcsv($premiereLigne, $delimiteur));
 
     $lignesAImporter = [];
     $numeroLigne = 1;
@@ -140,9 +140,15 @@ class ImportCollaborateursCsvService
 
     $idChef = null;
     if (!empty($row['chef_hierarchique'])) {
-        $chef = Personnel::whereRaw('LOWER(email_pro) = ?', [Str::lower(trim($row['chef_hierarchique']))])
-            ->orWhereRaw("LOWER(CONCAT(prenom, ' ', nom)) = ?", [Str::lower(trim($row['chef_hierarchique']))])
-            ->first();
+        $cibleChef = $this->normaliserCleOuValeur($row['chef_hierarchique']);
+        $chef = Personnel::whereNotNull('email_pro')
+            ->orWhereNotNull('nom')
+            ->get()
+            ->first(function ($p) use ($cibleChef) {
+                $emailNorm = $this->normaliserCleOuValeur((string) ($p->email_pro ?? ''));
+                $nomCompletNorm = $this->normaliserCleOuValeur(trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')));
+                return $emailNorm === $cibleChef || $nomCompletNorm === $cibleChef;
+            });
         if (!$chef) {
             throw new \InvalidArgumentException("Chef hiérarchique introuvable : « {$row['chef_hierarchique']} ».");
         }
@@ -337,9 +343,11 @@ private function resoudreOuCreerCompetence(string $valeur): ?int
         ? 'descri'
         : (Schema::hasColumn('competence', 'libelle') ? 'libelle' : 'nom');
 
+    $cible = $this->normaliserCleOuValeur($valeur);
     $existant = DB::table('competence')
-        ->whereRaw("LOWER({$colonne}) = ?", [Str::lower($valeur)])
-        ->first();
+        ->whereNotNull($colonne)
+        ->get()
+        ->first(fn ($item) => $this->normaliserCleOuValeur((string) ($item->{$colonne} ?? '')) === $cible);
 
     if ($existant) {
         return (int) $existant->id;
@@ -383,15 +391,22 @@ private function resoudreOuCreerCompetence(string $valeur): ?int
             return null;
         }
 
+        $cible = $this->normaliserCleOuValeur($valeur);
         $existant = DB::table($table)
-            ->whereRaw("LOWER({$colonneLibelle}) = ?", [Str::lower($valeur)])
-            ->first();
+            ->whereNotNull($colonneLibelle)
+            ->get()
+            ->first(fn ($item) => $this->normaliserCleOuValeur((string) ($item->{$colonneLibelle} ?? '')) === $cible);
 
         if ($existant) {
             return (int) $existant->id;
         }
 
         $insert = [$colonneLibelle => $valeur];
+
+        if ($table === 'departement' && Schema::hasColumn('departement', 'department_code')) {
+            $insert['department_code'] = mb_strtoupper($valeur, 'UTF-8');
+        }
+
         if (Schema::hasColumn($table, 'code')) {
             $insert['code'] = Str::upper(Str::slug($valeur, '_'));
         }
@@ -404,35 +419,37 @@ private function resoudreOuCreerCompetence(string $valeur): ?int
     }
 
     private function resoudreOuCreerPoste(?string $intitulePoste, ?int $idDepartement): ?int
-    {
-        $intitule = trim((string) $intitulePoste);
-        if ($intitule === '' || !Schema::hasTable('poste')) {
-            return null;
-        }
-
-        $colonne = Schema::hasColumn('poste', 'intitule')
-            ? 'intitule'
-            : (Schema::hasColumn('poste', 'libelle') ? 'libelle' : 'nom');
-
-        $existant = DB::table('poste')
-            ->whereRaw("LOWER({$colonne}) = ?", [Str::lower($intitule)])
-            ->first();
-
-        if ($existant) {
-            return (int) $existant->id;
-        }
-
-        $insert = [$colonne => $intitule];
-        if ($idDepartement && Schema::hasColumn('poste', 'id_departement')) {
-            $insert['id_departement'] = $idDepartement;
-        }
-        if (Schema::hasColumn('poste', 'created_at')) {
-            $insert['created_at'] = now();
-            $insert['updated_at'] = now();
-        }
-
-        return (int) DB::table('poste')->insertGetId($insert);
+{
+    $intitule = trim((string) $intitulePoste);
+    if ($intitule === '' || !Schema::hasTable('poste')) {
+        return null;
     }
+
+    $colonne = Schema::hasColumn('poste', 'intitule')
+        ? 'intitule'
+        : (Schema::hasColumn('poste', 'libelle') ? 'libelle' : 'nom');
+
+    $cible = $this->normaliserCleOuValeur($intitule);
+    $existant = DB::table('poste')
+        ->whereNotNull($colonne)
+        ->get()
+        ->first(fn ($item) => $this->normaliserCleOuValeur((string) ($item->{$colonne} ?? '')) === $cible);
+
+    if ($existant) {
+        return (int) $existant->id;
+    }
+
+    $insert = [$colonne => $intitule];
+    if ($idDepartement && Schema::hasColumn('poste', 'id_departement')) {
+        $insert['id_departement'] = $idDepartement;
+    }
+    if (Schema::hasColumn('poste', 'created_at')) {
+        $insert['created_at'] = now();
+        $insert['updated_at'] = now();
+    }
+
+    return (int) DB::table('poste')->insertGetId($insert);
+}
 
     private function resoudreRoleSysteme(?string $roleSaisi): ?int
     {
@@ -440,21 +457,38 @@ private function resoudreOuCreerCompetence(string $valeur): ?int
             return null;
         }
 
-        $cible = trim((string) $roleSaisi) !== '' ? trim((string) $roleSaisi) : 'COLLABORATEUR';
-        $colonne = Schema::hasColumn('role', 'code') ? 'code' : 'libelle';
+        $cibleNorm = $this->normaliserCleOuValeur(
+            trim((string) $roleSaisi) !== '' ? (string) $roleSaisi : 'COLLABORATEUR'
+        );
 
-        $role = DB::table('role')
-            ->whereRaw("LOWER({$colonne}) = ?", [Str::lower($cible)])
-            ->orWhereRaw("LOWER(libelle) = ?", [Str::lower($cible)])
-            ->first();
+        $aCode = Schema::hasColumn('role', 'code');
+        $aLibelle = Schema::hasColumn('role', 'libelle');
+
+        if (!$aCode && !$aLibelle) {
+            return null;
+        }
+
+        $roles = DB::table('role')->get();
+
+        $role = $roles->first(function ($item) use ($cibleNorm, $aCode, $aLibelle) {
+            $matchCode = $aCode && $this->normaliserCleOuValeur((string) ($item->code ?? '')) === $cibleNorm;
+            $matchLibelle = $aLibelle && $this->normaliserCleOuValeur((string) ($item->libelle ?? '')) === $cibleNorm;
+
+            return $matchCode || $matchLibelle;
+        });
 
         if ($role) {
             return (int) $role->id;
         }
 
-        $defaut = DB::table('role')
-            ->whereRaw("LOWER({$colonne}) = ?", ['collaborateur'])
-            ->first();
+        $defautNorm = $this->normaliserCleOuValeur('collaborateur');
+
+        $defaut = $roles->first(function ($item) use ($defautNorm, $aCode, $aLibelle) {
+            $matchCode = $aCode && $this->normaliserCleOuValeur((string) ($item->code ?? '')) === $defautNorm;
+            $matchLibelle = $aLibelle && $this->normaliserCleOuValeur((string) ($item->libelle ?? '')) === $defautNorm;
+
+            return $matchCode || $matchLibelle;
+        });
 
         return $defaut ? (int) $defaut->id : null;
     }

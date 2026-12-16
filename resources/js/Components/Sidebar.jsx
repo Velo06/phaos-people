@@ -56,9 +56,6 @@ const Sidebar = React.memo(({ authUser }) => {
 
                     {/* Section Onboarding & Academy */}
                     <div className="pt-2">
-                        {/* <div className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
-                            ONBOARDING
-                        </div> */}
                         <Link href="/onboarding" className={getLinkClass('/onboarding')}>
                             <span>ONBOARDING</span>
                         </Link>
@@ -85,13 +82,13 @@ const Sidebar = React.memo(({ authUser }) => {
                                 <span>Collaborateurs</span>
                             </Link>
                             <Link href="/rh/onboarding" className={getLinkClass('/rh/onboarding')}>
-                                <span>Docs Onboarding</span>
+                                <span>Documents Onboarding</span>
                             </Link>
                             <Link href="/rh/comptes-collaborateurs" className={getLinkClass('/rh/comptes-collaborateurs')}>
                                 <span>Comptes Collaborateurs</span>
                             </Link>
                             <Link href="/rh/parametrage-documents" className={getLinkClass('/rh/parametrage-documents')}>
-                                <span>Gestion documents</span>
+                                <span>Gestion dossier &agrave; fournir</span>
                             </Link>
                             <Link href="/rh/parametrage-conges" className={getLinkClass('/rh/parametrage-conges')}>
                                 <span>Param&eacute;trage cong&eacute;s</span>

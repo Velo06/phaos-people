@@ -56,10 +56,6 @@ export default function CompletudeDossiers({ dossiers = [] }) {
                 {/* Barre de recherche et filtres */}
                 <div className="phaos-card py-3 px-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="relative flex-1 max-w-md">
-                        <Search
-                            size={14}
-                            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                        />
                         <input
                             type="text"
                             placeholder="Rechercher un collaborateur, poste, service..."

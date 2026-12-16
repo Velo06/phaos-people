@@ -133,7 +133,7 @@ export default function ModelesDocuments({
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-2">
-                                        {modele && (
+                                        {/* {modele && (
                                             <a
                                                 href={route('rh.modeles-documents.telecharger', typeDoc.id)}
                                                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -141,7 +141,7 @@ export default function ModelesDocuments({
                                                 <Download size={14} />
                                                 <span>Télécharger le modèle</span>
                                             </a>
-                                        )}
+                                        )} */}
 
                                         <form
                                             onSubmit={(e) => handleUpload(e, typeDoc.id)}
