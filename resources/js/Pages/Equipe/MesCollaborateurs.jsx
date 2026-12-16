@@ -93,7 +93,7 @@ export default function MesCollaborateurs({
                     {peutValiderAbsences && (
                         <Link
                             href={route('absences.validations.index')}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-[#C2410C] text-white text-xs font-bold w-fit"
                         >
                             <Clock size={14} />
                             <span>Accéder aux validations</span>
@@ -319,7 +319,7 @@ export default function MesCollaborateurs({
                                                 {c.nb_demandes_en_attente > 0 ? (
                                                     <Link
                                                         href={route('absences.validations.index')}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-orange-600 hover:bg-sky-200"
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#FFEDD5] text-orange-600 hover:border-[#FED7AA]"
                                                     >
                                                         <span>{c.nb_demandes_en_attente} à traiter</span>
                                                     </Link>

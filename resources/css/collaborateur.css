@@ -12,6 +12,12 @@
     --phaos-border: #E2E8F0;
 }
 
+/* Base de fond de page */
+body {
+    background-color: var(--phaos-bg);
+    color: var(--phaos-ink);
+}
+
 /* Compatibilité avec les classes existantes dans les pages/layouts */
 .text-phaos-navy {
     color: var(--phaos-black) !important;
@@ -21,8 +27,41 @@
     background-color: var(--phaos-black) !important;
 }
 
+.border-phaos-navy {
+    border-color: var(--phaos-black) !important;
+}
+
 .hover\:bg-sky-900:hover {
     background-color: var(--phaos-orange-hover) !important;
+}
+
+/* Utilitaires de thème PHAOS */
+.bg-phaos-orange {
+    background-color: var(--phaos-orange);
+}
+
+.bg-phaos-orange-soft {
+    background-color: var(--phaos-orange-soft);
+}
+
+.bg-phaos-amber-soft {
+    background-color: var(--phaos-amber-soft);
+}
+
+.text-phaos-orange {
+    color: var(--phaos-orange);
+}
+
+.text-phaos-amber {
+    color: var(--phaos-amber);
+}
+
+.text-phaos-gold {
+    color: var(--phaos-gold);
+}
+
+.border-phaos-orange {
+    border-color: var(--phaos-orange);
 }
 
 /* Cartes */
@@ -32,46 +71,91 @@
     border-radius: 0.75rem;
     padding: 1.25rem;
     box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-/* Bouton principal Orange PHAOS */
+.phaos-card:hover {
+    border-color: rgba(234, 88, 12, 0.45);
+    box-shadow: 0 4px 12px rgba(17, 24, 39, 0.06);
+}
+
+/* Boutons */
 .phaos-btn-primary {
     background-color: var(--phaos-orange);
     color: #FFFFFF;
     padding: 0.5rem 1rem;
     border-radius: 0.5rem;
     font-weight: 600;
-    transition: background-color 0.15s ease, transform 0.1s ease;
+    border: 1px solid transparent;
+    transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
 }
 
 .phaos-btn-primary:hover:not(:disabled) {
     background-color: var(--phaos-orange-hover);
 }
 
-/* Bouton secondaire Noir / Blanc */
+.phaos-btn-primary:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.phaos-btn-primary:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.25);
+}
+
 .phaos-btn-dark {
     background-color: var(--phaos-black);
     color: #FFFFFF;
     padding: 0.5rem 1rem;
     border-radius: 0.5rem;
     font-weight: 600;
-    transition: background-color 0.15s ease;
+    border: 1px solid transparent;
+    transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
 }
 
 .phaos-btn-dark:hover:not(:disabled) {
-    background-color: #27272A;
+    background-color: var(--phaos-ink);
+}
+
+.phaos-btn-dark:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.phaos-btn-dark:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.25);
+}
+
+.phaos-btn-secondary {
+    background-color: var(--phaos-surface);
+    color: var(--phaos-ink);
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    border: 1px solid var(--phaos-border);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.phaos-btn-secondary:hover:not(:disabled) {
+    background-color: var(--phaos-orange-soft);
+    border-color: var(--phaos-orange);
+    color: var(--phaos-orange-hover);
 }
 
 /* Champs de saisie */
 .phaos-input {
     width: 100%;
-    background-color: #FFFFFF;
+    background-color: var(--phaos-surface);
     color: var(--phaos-black);
     border: 1px solid #CBD5E1;
     border-radius: 0.5rem;
     padding: 0.5rem 0.75rem;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.phaos-input::placeholder {
+    color: #94A3B8;
 }
 
 .phaos-input:focus {
@@ -87,8 +171,32 @@
     margin-bottom: 0.25rem;
 }
 
+/* Badges de statut */
+.phaos-badge-orange {
+    background-color: var(--phaos-orange-soft);
+    color: var(--phaos-orange-hover);
+    border: 1px solid rgba(234, 88, 12, 0.25);
+}
+
+.phaos-badge-amber {
+    background-color: var(--phaos-amber-soft);
+    color: #92400E;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.phaos-badge-dark {
+    background-color: var(--phaos-black);
+    color: var(--phaos-gold);
+}
+
 /* Layout fixe Sidebar + Header */
 .phaos-main-offset {
     padding-left: 16rem;
     padding-top: 4rem;
+}
+
+@media (max-width: 1023px) {
+    .phaos-main-offset {
+        padding-left: 0;
+    }
 }

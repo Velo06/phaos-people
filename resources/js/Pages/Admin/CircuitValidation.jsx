@@ -161,7 +161,7 @@ export default function CircuitValidation({
                     ) : (
                         etapesActives.map((etape, index) => (
                             <React.Fragment key={etape.id}>
-                                <span className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-orange-600 font-semibold">
+                                <span className="px-2.5 py-1 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-orange-600 font-semibold">
                                     {etape.ordre}. {etape.libelle} ({etape.role_responsable?.libelle ?? `Rôle #${etape.id_role_responsable}`})
                                 </span>
                                 {index < etapesActives.length - 1 && (
@@ -298,7 +298,7 @@ export default function CircuitValidation({
                             <button
                                 type="submit"
                                 disabled={processing || circuitVerrouille}
-                                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 disabled:opacity-50 text-white text-xs font-bold shrink-0"
+                                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-phaos-navy hover:bg-[#C2410C] disabled:opacity-50 text-white text-xs font-bold shrink-0"
                             >
                                 <Plus size={14} />
                                 <span>Ajouter</span>

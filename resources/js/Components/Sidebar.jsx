@@ -38,7 +38,7 @@ const Sidebar = React.memo(({ authUser }) => {
                 </div>
 
                 {/* Section rôle dynamique */}
-                <div className="px-3 py-1.5 mb-3 rounded bg-sky-50 border border-sky-100 text-center">
+                <div className="px-3 py-1.5 mb-3 rounded bg-[#FFF7ED] border border-sky-100 text-center">
                     <span className="text-[11px] font-bold tracking-wider text-slate-800 uppercase">
                         ESPACE {role.toUpperCase()}
                     </span>

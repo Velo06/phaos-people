@@ -98,7 +98,7 @@ export default function SuiviOnboarding({ collaborateurs = [] }) {
                                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
                                             c.statut === 'TERMINE'
                                                 ? 'bg-emerald-100 text-emerald-700'
-                                                : 'bg-indigo-100 text-indigo-700'
+                                                : 'bg-indigo-100 text-[#D97706]'
                                         }`}
                                     >
                                         {c.pourcentage}% ({c.etapes_faites}/{c.etapes_total})

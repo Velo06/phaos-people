@@ -66,7 +66,7 @@ export default function Login({ status }) {
                             <button
                                 type="button"
                                 onClick={() => setShowPassword(!showPassword)}
-                                className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-indigo-600"
+                                className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-[#D97706]"
                                 aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                             >
                                 {showPassword ? (
@@ -85,7 +85,7 @@ export default function Login({ status }) {
                     <button
                         type="submit"
                         disabled={processing}
-                        className="w-full py-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-md shadow focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                        className="w-full py-2 px-4 bg-indigo-600 hover:bg-[#F59E0B] text-white font-semibold rounded-md shadow focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
                     >
                         {processing ? 'Connexion...' : 'Se connecter'}
                     </button>

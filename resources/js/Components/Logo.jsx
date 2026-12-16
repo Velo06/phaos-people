@@ -8,7 +8,7 @@ const Logo = React.memo(({ className = '', showText = true }) => {
             className={`flex items-center gap-3 group focus:outline-none focus:ring-2 focus:ring-sky-500 rounded-lg p-1 transition-all ${className}`}
             aria-label="Retour au Tableau de Bord PHAOS PEOPLE"
         >
-            <img src="/img/phaos.png" alt="PHAOS" className="w-6 h-6 object-contain"/>
+            <img src="/img/phaos.png" alt="PHAOS" className="w-15 h-10 object-contain"/>
 
             {showText && (
                 <div className="flex flex-col">

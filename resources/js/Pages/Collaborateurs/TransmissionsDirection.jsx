@@ -71,7 +71,7 @@ export default function TransmissionsDirection({
                         <span className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">
                             À transmettre : {compteurs.a_transmettre}
                         </span>
-                        <span className="px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 font-bold">
+                        <span className="px-3 py-1.5 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-sky-800 font-bold">
                             Chez Direction : {compteurs.transmis}
                         </span>
                         <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
@@ -191,7 +191,7 @@ export default function TransmissionsDirection({
                                             )}
 
                                             {doc.date_transmission_direction && (
-                                                <span className="text-sky-700 font-semibold">
+                                                <span className="text-[#EA580C] font-semibold">
                                                     • Transmis le {doc.date_transmission_direction}
                                                 </span>
                                             )}
@@ -242,7 +242,7 @@ export default function TransmissionsDirection({
                                         )}
 
                                         {doc.statut_circuit === 'TRANSMIS_DIRECTION' && (
-                                            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 text-xs font-bold">
+                                            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FFF7ED] text-sky-800 text-xs font-bold">
                                                 <FileCheck size={13} />
                                                 En attente signature Direction
                                             </span>

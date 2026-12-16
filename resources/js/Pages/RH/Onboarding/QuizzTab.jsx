@@ -188,7 +188,7 @@ export default function QuizzTab({ etapeCourante }) {
                                 <span className="text-sm font-bold text-slate-800">
                                     {qIdx + 1}. {q.question}
                                 </span>
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-orange-600">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF7ED] text-orange-600">
                                     <Clock size={12} /> {q.duree_secondes}s
                                 </span>
                             </div>

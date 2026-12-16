@@ -315,7 +315,7 @@ export default function TabQualifications({ personnel, referentiels = {}, peutEd
                                                 </button>
                                             </>
                                         ) : (
-                                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-sky-50 text-phaos-navy">
+                                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#FFF7ED] text-phaos-navy">
                                                 Niveau {comp.niveau}/5
                                             </span>
                                         )}
@@ -413,7 +413,7 @@ export default function TabQualifications({ personnel, referentiels = {}, peutEd
                                                 </button>
                                             </>
                                         ) : (
-                                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-sky-50 text-phaos-navy">
+                                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#FFF7ED] text-phaos-navy">
                                                 Niveau {lang.niveau}/5
                                             </span>
                                         )}

@@ -233,7 +233,7 @@ export default function CalendrierAbsences({
                                         onClick={() => setJourSelectionne(cell.dateStr)}
                                         className={`min-h-[96px] p-1.5 text-left flex flex-col justify-between transition-colors ${
                                             estSelectionne
-                                                ? 'bg-sky-50/80 ring-1 ring-inset ring-[#004B87]'
+                                                ? 'bg-[#FFF7ED]/80 ring-1 ring-inset ring-[#004B87]'
                                                 : 'hover:bg-slate-50/70'
                                         }`}
                                     >
@@ -262,7 +262,7 @@ export default function CalendrierAbsences({
                                                     className={`truncate px-1.5 py-0.5 rounded text-[10px] font-semibold ${
                                                         ev.est_moi
                                                             ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                                            : 'bg-sky-100 text-orange-600 border border-sky-200'
+                                                            : 'bg-[#FFEDD5] text-orange-600 border border-[#FED7AA]'
                                                     }`}
                                                     title={`${ev.collaborateur} — ${ev.type_absence}`}
                                                 >

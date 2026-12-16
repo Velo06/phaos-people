@@ -31,7 +31,7 @@ export default function DemandesEnCours({ demandes = [] }) {
 
                     <Link
                         href={route('conges.create')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-[#C2410C] text-white text-xs font-bold w-fit"
                     >
                         <Plus size={15} />
                         <span>Nouvelle demande</span>
@@ -39,21 +39,21 @@ export default function DemandesEnCours({ demandes = [] }) {
 
                     <Link
                         href={route('absences.historique')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-[#C2410C] text-white text-xs font-bold w-fit"
                     >
                         <span>Historique</span>
                     </Link>
 
                     <Link
                         href={route('absences.mes-interims')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-[#C2410C] text-white text-xs font-bold w-fit"
                     >
                         <span>Passation</span>
                     </Link>
 
                     <Link
                         href={route('absences.calendrier')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold w-fit"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-[#C2410C] text-white text-xs font-bold w-fit"
                     >
                         <span>Voir le calendrier</span>
                     </Link>
@@ -156,7 +156,7 @@ export default function DemandesEnCours({ demandes = [] }) {
                                                     <span
                                                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
                                                             d.statut_code === 'EN_COURS'
-                                                                ? 'bg-sky-100 text-sky-800 border border-sky-200'
+                                                                ? 'bg-[#FFEDD5] text-sky-800 border border-[#FED7AA]'
                                                                 : 'bg-amber-50 text-amber-800 border border-amber-200'
                                                         }`}
                                                     >

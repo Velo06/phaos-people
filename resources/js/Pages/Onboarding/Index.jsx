@@ -175,7 +175,7 @@ export default function OnboardingIndex({ parcours = [], etapeActiveId, progress
                                         !etape.est_debloquee
                                             ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
                                             : active
-                                            ? 'bg-sky-50 border-[#004B87] text-phaos-navy font-bold shadow-sm'
+                                            ? 'bg-[#FFF7ED] border-[#004B87] text-phaos-navy font-bold shadow-sm'
                                             : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
                                     }`}
                                 >
@@ -326,7 +326,7 @@ export default function OnboardingIndex({ parcours = [], etapeActiveId, progress
                                                 className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-mono text-sm font-bold border ${
                                                     tempsRestant <= 3
                                                         ? 'bg-red-50 text-red-700 border-red-200'
-                                                        : 'bg-sky-50 text-orange-600 border-sky-200'
+                                                        : 'bg-[#FFF7ED] text-orange-600 border-[#FED7AA]'
                                                 }`}
                                             >
                                                 <Clock size={16} />

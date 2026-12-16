@@ -355,7 +355,7 @@ export default function DossierDocuments({
                                                                     return (
                                                                         <div
                                                                             key={doc.id}
-                                                                            className="inline-flex flex-wrap items-center gap-2 rounded-md bg-sky-50 px-2.5 py-1.5 text-xs"
+                                                                            className="inline-flex flex-wrap items-center gap-2 rounded-md bg-[#FFF7ED] px-2.5 py-1.5 text-xs"
                                                                         >
 
                                                                                     {/* Statut & action document entreprise */}
@@ -367,7 +367,7 @@ export default function DossierDocuments({
                                                                                                     Approuvé le {formatDateHeure(doc.date_approbation)}
                                                                                                 </span>
                                                                                             ) : estLu ? (
-                                                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800 bg-sky-100 px-2 py-0.5 rounded-full">
+                                                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800 bg-[#FFEDD5] px-2 py-0.5 rounded-full">
                                                                                                     Lu le {formatDateHeure(doc.date_lecture)} — À approuver
                                                                                                 </span>
                                                                                             ) : (
@@ -408,7 +408,7 @@ export default function DossierDocuments({
                                                                                     <button
                                                                                         type="button"
                                                                                         onClick={() => ouvrirEditionRh(doc)}
-                                                                                        className="ml-1 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-900 border-l border-sky-200 pl-1.5"
+                                                                                        className="ml-1 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-900 border-l border-[#FED7AA] pl-1.5"
                                                                                         title="Modifier ce fichier importé par le collaborateur"
                                                                                     >
                                                                                         <Pencil size={11} />

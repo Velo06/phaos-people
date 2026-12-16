@@ -380,7 +380,7 @@ export default function Edit({ user }) {
                                                 <span className="font-medium text-slate-700">
                                                     {comp.competence?.descri || '—'}
                                                 </span>
-                                                <span className="text-xs font-bold px-2 py-0.5 rounded bg-sky-50 text-phaos-navy">
+                                                <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#FFF7ED] text-phaos-navy">
                                                     Niveau {comp.niveau}/5
                                                 </span>
                                             </li>
@@ -403,7 +403,7 @@ export default function Edit({ user }) {
                                                 <span className="font-medium text-slate-700">
                                                     {lang.langue?.libelle || '—'}
                                                 </span>
-                                                <span className="text-xs font-bold px-2 py-0.5 rounded bg-sky-50 text-phaos-navy">
+                                                <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#FFF7ED] text-phaos-navy">
                                                     Niveau {lang.niveau}/5
                                                 </span>
                                             </li>
@@ -452,7 +452,7 @@ export default function Edit({ user }) {
                                         <button
                                             type="button"
                                             onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                                            className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-indigo-600"
+                                            className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-[#D97706]"
                                             aria-label={showCurrentPassword ? 'Masquer' : 'Afficher'}
                                         >
                                             {showCurrentPassword ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -478,7 +478,7 @@ export default function Edit({ user }) {
                                         <button
                                             type="button"
                                             onClick={() => setShowNewPassword(!showNewPassword)}
-                                            className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-indigo-600"
+                                            className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-[#D97706]"
                                             aria-label={showNewPassword ? 'Masquer' : 'Afficher'}
                                         >
                                             {showNewPassword ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -502,7 +502,7 @@ export default function Edit({ user }) {
                                         <button
                                             type="button"
                                             onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                            className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-indigo-600"
+                                            className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-[#D97706]"
                                             aria-label={showConfirmPassword ? 'Masquer' : 'Afficher'}
                                         >
                                             {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}

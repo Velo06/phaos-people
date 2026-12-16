@@ -90,7 +90,7 @@ export default function Collaborateur({
 
                         <Link
                             href={route('conges.create')}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-[#C2410C] text-white text-xs font-bold"
                         >
                             <Plus size={15} />
                             <span>Nouvelle demande d'absence</span>
@@ -102,7 +102,7 @@ export default function Collaborateur({
                 {validations_a_traiter_count > 0 && (
                     <Link
                         href={route('absences.validations.index')}
-                        className="block p-4 rounded-xl bg-sky-50 border border-sky-200 hover:bg-sky-100/70 transition-colors"
+                        className="block p-4 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] hover:bg-[#FFEDD5]/70 transition-colors"
                     >
                         <div className="flex items-center justify-between gap-4">
                             <div className="flex items-center gap-3">
@@ -180,7 +180,7 @@ export default function Collaborateur({
                         <div className="flex items-center justify-between text-[11px] text-slate-600 pt-1">
                             <span>Voir mes demandes en cours</span>
                             {interims_a_venir_count > 0 && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-orange-600 font-bold">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFEDD5] text-orange-600 font-bold">
                                     <UserCheck size={11} />
                                     {interims_a_venir_count} intérim(s)
                                 </span>
@@ -199,7 +199,7 @@ export default function Collaborateur({
                                     className={`p-2.5 rounded-lg border ${
                                         a_lire_approuver_count > 0
                                             ? 'bg-orange-50 text-orange-600 border-orange-200'
-                                            : 'bg-sky-50 text-[#004B87] border-sky-200'
+                                            : 'bg-[#FFF7ED] text-[#004B87] border-[#FED7AA]'
                                     }`}
                                 >
                                     <FileText size={18} />
@@ -265,7 +265,7 @@ export default function Collaborateur({
                                     className={`p-2.5 rounded-lg border ${
                                         dossierComplet
                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                            : 'bg-sky-50 text-orange-600 border-sky-200'
+                                            : 'bg-[#FFF7ED] text-orange-600 border-[#FED7AA]'
                                     }`}
                                 >
                                     <FolderOpen size={18} />
@@ -328,7 +328,7 @@ export default function Collaborateur({
                                     className={`p-2.5 rounded-lg border ${
                                         onboardingStatut === 'TERMINE'
                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                            : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                            : 'bg-[#FEF3C7] text-[#D97706] border-[#FDE68A]'
                                     }`}
                                 >
                                     <Rocket size={18} />
@@ -355,7 +355,7 @@ export default function Collaborateur({
                                     className={
                                         onboardingStatut === 'TERMINE'
                                             ? 'text-emerald-700'
-                                            : 'text-indigo-700'
+                                            : 'text-[#D97706]'
                                     }
                                 >
                                     {onboardingPct}%

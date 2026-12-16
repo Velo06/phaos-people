@@ -116,7 +116,7 @@ export default function GestionOnboarding({ etapes = [], etapeActiveId }) {
                                                 }}
                                                 className={`w-full text-left p-3 rounded-xl border text-xs transition-all ${
                                                     active
-                                                        ? 'bg-sky-50 border-[#004B87] text-phaos-navy font-bold shadow-sm'
+                                                        ? 'bg-[#FFF7ED] border-[#004B87] text-phaos-navy font-bold shadow-sm'
                                                         : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
                                                 }`}
                                             >

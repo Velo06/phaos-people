@@ -68,7 +68,7 @@ export default function ChefHierarchique({
                         {peutValiderAbsences && (
                             <Link
                                 href={route('absences.validations.index')}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-sky-900 text-white text-xs font-bold"
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-phaos-navy hover:bg-[#C2410C] text-white text-xs font-bold"
                             >
                                 <CheckSquare size={14} />
                                 <span>Traiter les validations ({a_valider_count})</span>
@@ -133,7 +133,7 @@ export default function ChefHierarchique({
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
-                                <div className="p-2.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                <div className="p-2.5 rounded-lg bg-[#FEF3C7] text-[#D97706] border border-[#FDE68A]">
                                     <Rocket size={18} />
                                 </div>
                                 <div>
@@ -154,7 +154,7 @@ export default function ChefHierarchique({
                         <div className="space-y-2 pt-2 border-t border-slate-100">
                             <div className="flex items-center justify-between text-xs font-bold">
                                 <span className="text-slate-600">Progression moyenne</span>
-                                <span className="text-indigo-700">{taux_moyen}%</span>
+                                <span className="text-[#D97706]">{taux_moyen}%</span>
                             </div>
                             <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
                                 <div
@@ -181,7 +181,7 @@ export default function ChefHierarchique({
                     >
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
-                                <div className="p-2.5 rounded-lg bg-sky-50 text-orange-600 border border-sky-200">
+                                <div className="p-2.5 rounded-lg bg-[#FFF7ED] text-orange-600 border border-[#FED7AA]">
                                     <Activity size={18} />
                                 </div>
                                 <div>
