@@ -67,6 +67,15 @@ export default function FormulaireDocument({ personnel, document, apercuTexte })
     };
 
     const estDejaApprouve = Boolean(document.date_approbation);
+    const variablesUniques = [];
+    const clesVues = new Set();
+
+    for (const v of variablesModifiables) {
+        const cleNorm = String(v.cle || '').trim().toLowerCase();
+        if (!cleNorm || clesVues.has(cleNorm)) continue;
+        clesVues.add(cleNorm);
+        variablesUniques.push(v);
+    }
 
     return (
         <AuthenticatedLayout>
