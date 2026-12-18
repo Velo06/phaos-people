@@ -139,20 +139,32 @@ class ImportCollaborateursCsvService
     }
 
     $idChef = null;
-    if (!empty($row['chef_hierarchique'])) {
-        $cibleChef = $this->normaliserCleOuValeur($row['chef_hierarchique']);
-        $chef = Personnel::whereNotNull('email_pro')
-            ->orWhereNotNull('nom')
-            ->get()
-            ->first(function ($p) use ($cibleChef) {
-                $emailNorm = $this->normaliserCleOuValeur((string) ($p->email_pro ?? ''));
-                $nomCompletNorm = $this->normaliserCleOuValeur(trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')));
-                return $emailNorm === $cibleChef || $nomCompletNorm === $cibleChef;
-            });
+    $matriculeChefRaw = trim((string) (
+        $row['chef_hierarchique']
+        ?? $row['matricule_chef']
+        ?? ''
+    ));
+
+    if ($matriculeChefRaw !== '') {
+        $matriculeChef = mb_strtoupper($matriculeChefRaw, 'UTF-8');
+
+        $chef = Personnel::whereRaw('UPPER(TRIM(matricule)) = ?', [$matriculeChef])->first();
         if (!$chef) {
-            throw new \InvalidArgumentException("Chef hiérarchique introuvable : « {$row['chef_hierarchique']} ».");
+            throw new \InvalidArgumentException(
+                "Matricule du chef hiérarchique introuvable (ou inséré après le collaborateur) : « {$matriculeChefRaw} »."
+            );
         }
-        $idChef = $chef->id;
+
+        if (
+            $chef->email_pro
+            && mb_strtolower(trim((string) $chef->email_pro), 'UTF-8') === mb_strtolower(trim((string) $row['email_pro']), 'UTF-8')
+        ) {
+            throw new \InvalidArgumentException(
+                "Un collaborateur ne peut pas être son propre chef hiérarchique (« {$matriculeChefRaw} »)."
+            );
+        }
+
+        $idChef = (int) $chef->id;
     }
 
     $dateEntree = !empty($row['date_embauche'])
