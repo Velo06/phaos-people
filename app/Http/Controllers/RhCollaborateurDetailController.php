@@ -266,94 +266,91 @@ class RhCollaborateurDetailController extends Controller
         ]);
 
         DB::transaction(function () use ($personnel, $validated) {
-            if (isset($validated['diplomes']) && method_exists($personnel, 'diplomes')) {
-                $rel = $personnel->diplomes();
-                $idsConserves = [];
-
-                foreach ($validated['diplomes'] as $d) {
-                    $payload = [
-                        'etablissement' => $d['etablissement'] ?? '',
-                        'annee' => $d['annee'] ?? '',
-                    ];
-                    if (!empty($d['id_diplome'])) {
-                        $payload['id_diplome'] = (int) $d['id_diplome'];
-                    }
-                    if (!empty($d['id_filiere'])) {
-                        $payload['id_filiere'] = (int) $d['id_filiere'];
-                    }
-
-                    if (!empty($d['id'])) {
-                        $modele = $rel->where('id', $d['id'])->first();
-                        if ($modele) {
-                            $modele->update($payload);
-                            $idsConserves[] = $modele->id;
-                        }
-                    } else {
-                        $cree = $rel->create($payload);
-                        $idsConserves[] = $cree->id;
-                    }
-                }
-
-                $rel->whereNotIn('id', $idsConserves)->delete();
+            // Diplômes
+if (array_key_exists('diplomes', $validated) && method_exists($personnel, 'diplomes')) {
+    $this->synchroniserQualifications(
+        $personnel->diplomes(),
+        $validated['diplomes'] ?? [],
+        function (array $d): array {
+            $payload = [
+                'etablissement' => $d['etablissement'] ?? '',
+                'annee' => $d['annee'] ?? '',
+            ];
+            if (!empty($d['id_diplome'])) {
+                $payload['id_diplome'] = (int) $d['id_diplome'];
             }
-
-            if (isset($validated['competences']) && method_exists($personnel, 'competences')) {
-                $rel = $personnel->competences();
-                $idsConserves = [];
-
-                foreach ($validated['competences'] as $c) {
-                    $payload = [
-                        'niveau' => (int) $c['niveau'],
-                    ];
-                    if (!empty($c['id_competence'])) {
-                        $payload['id_competence'] = (int) $c['id_competence'];
-                    }
-
-                    if (!empty($c['id'])) {
-                        $modele = $rel->where('id', $c['id'])->first();
-                        if ($modele) {
-                            $modele->update($payload);
-                            $idsConserves[] = $modele->id;
-                        }
-                    } else {
-                        $cree = $rel->create($payload);
-                        $idsConserves[] = $cree->id;
-                    }
-                }
-
-                $rel->whereNotIn('id', $idsConserves)->delete();
+            if (array_key_exists('id_filiere', $d)) {
+                $payload['id_filiere'] = ($d['id_filiere'] === '' || $d['id_filiere'] === null)
+                    ? null
+                    : (int) $d['id_filiere'];
             }
+            return $payload;
+        }
+    );
+}
 
-            if (isset($validated['langues']) && method_exists($personnel, 'langues')) {
-                $rel = $personnel->langues();
-                $idsConserves = [];
-
-                foreach ($validated['langues'] as $l) {
-                    $payload = [
-                        'niveau' => (int) $l['niveau'],
-                    ];
-                    if (!empty($l['id_langue'])) {
-                        $payload['id_langue'] = (int) $l['id_langue'];
-                    }
-
-                    if (!empty($l['id'])) {
-                        $modele = $rel->where('id', $l['id'])->first();
-                        if ($modele) {
-                            $modele->update($payload);
-                            $idsConserves[] = $modele->id;
-                        }
-                    } else {
-                        $cree = $rel->create($payload);
-                        $idsConserves[] = $cree->id;
-                    }
-                }
-
-                $rel->whereNotIn('id', $idsConserves)->delete();
+// Compétences
+if (array_key_exists('competences', $validated) && method_exists($personnel, 'competences')) {
+    $this->synchroniserQualifications(
+        $personnel->competences(),
+        $validated['competences'] ?? [],
+        function (array $c): array {
+            $payload = ['niveau' => (int) $c['niveau']];
+            if (!empty($c['id_competence'])) {
+                $payload['id_competence'] = (int) $c['id_competence'];
             }
+            return $payload;
+        }
+    );
+}
+
+// Langues
+if (array_key_exists('langues', $validated) && method_exists($personnel, 'langues')) {
+    $this->synchroniserQualifications(
+        $personnel->langues(),
+        $validated['langues'] ?? [],
+        function (array $l): array {
+            $payload = ['niveau' => (int) $l['niveau']];
+            if (!empty($l['id_langue'])) {
+                $payload['id_langue'] = (int) $l['id_langue'];
+            }
+            return $payload;
+        }
+    );
+}
         });
 
         return back()->with('success', 'Diplômes, compétences et langues mis à jour.');
     }
+    private function synchroniserQualifications($rel, array $items, callable $extraColumnsBuilder): void
+{
+    $table = $rel->getRelated()->getTable();
+    $idsConserves = [];
+
+    foreach ($items as $item) {
+        $payload = $extraColumnsBuilder($item);
+
+        if (!empty($item['id'])) {
+            $modele = (clone $rel)
+                ->where("{$table}.id", (int) $item['id'])
+                ->first();
+
+            if ($modele) {
+                $modele->update($payload);
+                $idsConserves[] = (int) $modele->getKey();
+            }
+        } else {
+            $cree = $rel->create($payload);
+            $idsConserves[] = (int) $cree->getKey();
+        }
+    }
+
+    $deleteQuery = (clone $rel);
+    if (!empty($idsConserves)) {
+        $deleteQuery->whereNotIn("{$table}.id", $idsConserves);
+    }
+    $deleteQuery->delete();
+}
 
     private function appliquerChampsExistants(Personnel $personnel, array $donnees): void
     {
