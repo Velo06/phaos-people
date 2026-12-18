@@ -345,42 +345,47 @@ class DashboardController extends Controller
  */
 public static function calculerCompletudeDossier($personnel, $typesDocumentsRequis = null, $documentsDeposesParPersonnel = null): array
 {
-    // 1. Chargement des types de documents obligatoires (si non déjà préchargés)
     if ($typesDocumentsRequis === null) {
         $queryTypes = TypeDocument::query();
-        $colonnesTypeDoc = Schema::getColumnListing((new TypeDocument())->getTable());
+        $tableTypeDoc = (new TypeDocument())->getTable();
 
-        if (in_array('est_obligatoire', $colonnesTypeDoc, true)) {
+        if (Schema::hasColumn($tableTypeDoc, 'est_obligatoire')) {
             $queryTypes->where('est_obligatoire', true);
-        } elseif (in_array('obligatoire', $colonnesTypeDoc, true)) {
+        } elseif (Schema::hasColumn($tableTypeDoc, 'obligatoire')) {
             $queryTypes->where('obligatoire', true);
         }
 
         $typesDocumentsRequis = $queryTypes->orderBy('libelle')->get();
     }
 
-    // 2. Documents déjà déposés pour ce collaborateur
-    // Adaptez le nom de la table/relation si besoin (ex. document_collaborateur / documents)
+    $personnelId = (int) $personnel->id;
+
     if ($documentsDeposesParPersonnel !== null) {
-        $docsCollab = $documentsDeposesParPersonnel->get((int) $personnel->id, collect());
+        $docsCollab = $documentsDeposesParPersonnel->get($personnelId, collect());
     } else {
         $tableDocs = Schema::hasTable('document_collaborateur') ? 'document_collaborateur' : 'documents';
         $docsCollab = DB::table($tableDocs)
-            ->where('id_personnel', (int) $personnel->id)
+            ->where('id_personnel', $personnelId)
             ->get();
     }
 
-    // Index des id_type_document ayant au moins un fichier valide/déposé
+    $statutsExclus = ['REJETE', 'REFUSE', 'ANNULE'];
+
     $typesDeposesIds = $docsCollab
-        ->filter(function ($doc) {
-            // Vérifie qu'un fichier existe et qu'il n'est pas rejeté (si colonne statut présente)
-            $aFichier = !empty($doc->chemin_fichier ?? $doc->fichier ?? $doc->path ?? true);
-            $statut = strtoupper((string) ($doc->statut ?? ''));
-            return $aFichier && !in_array($statut, ['REJETE', 'REFUSE'], true);
+        ->filter(function ($doc) use ($statutsExclus) {
+            $chemin = $doc->chemin_fichier ?? $doc->fichier ?? $doc->path ?? null;
+            $aFichier = is_string($chemin) ? trim($chemin) !== '' : !empty($chemin);
+
+            $statut = strtoupper(trim((string) ($doc->statut ?? $doc->statut_circuit ?? '')));
+            $estValide = $statut === '' || !in_array($statut, $statutsExclus, true);
+
+            return $aFichier && $estValide;
         })
         ->pluck('id_type_document')
+        ->filter(fn ($id) => !is_null($id))
         ->map(fn ($id) => (int) $id)
         ->unique()
+        ->values()
         ->all();
 
     $itemsCollaborateur = [];
@@ -422,6 +427,19 @@ public static function calculerCompletudeDossier($personnel, $typesDocumentsRequ
         ->all();
 
     $pourcentage = $total > 0 ? (int) round(($completes / $total) * 100) : 100;
+
+    if ($total === 0) {
+    return [
+        'pourcentage' => 0,
+        'completes' => 0,
+        'total' => 0,
+        'non_configure' => true,
+        'est_complet' => false,
+        'manquants_collaborateur' => [],
+        'manquants_entreprise' => [],
+        'manquants' => [],
+    ];
+}
 
     return [
         'pourcentage' => $pourcentage,

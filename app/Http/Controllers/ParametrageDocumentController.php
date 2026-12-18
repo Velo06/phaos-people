@@ -122,7 +122,7 @@ class ParametrageDocumentController extends Controller
         ]);
 
         TypeDocument::create([
-            'id_categorie_document' => (int) $validated['id_categorie_document'],
+            'id_categorie' => (int) $validated['id_categorie_document'],
             'libelle' => trim($validated['libelle']),
             'origine' => $validated['origine'],
             'est_obligatoire' => (bool) $validated['est_obligatoire'],
