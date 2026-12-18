@@ -222,70 +222,151 @@ class DossierCollaborateurController extends Controller
      * Consultation et gestion du dossier numérique d'un collaborateur
      */
     public function show($idPersonnel)
-    {
-        $idPersonnel = (int) $idPersonnel;
-        $user = auth()->user();
+{
+    $idPersonnel = (int) $idPersonnel;
+    $user = auth()->user();
 
-        $this->autoriserConsultation($user, $idPersonnel);
+    $this->autoriserConsultation($user, $idPersonnel);
 
-        $personnel = Personnel::with([
-            'posteActuel',
-            'departement',
-            'documents.typeDocument',
-            'documents.variables',
-        ])->findOrFail($idPersonnel);
+    $personnel = Personnel::with([
+        'posteActuel',
+        'departement',
+        'documents.typeDocument',
+        'documents.variables',
+    ])->findOrFail($idPersonnel);
 
-        $toutesCategories = CategorieDocument::with(['typesDocument' => function ($query) {
-            $query->orderBy('id');
-        }])->orderBy('id')->get();
+    $toutesCategories = CategorieDocument::with(['typesDocument' => function ($query) {
+        $query->orderBy('id');
+    }])->orderBy('id')->get();
 
-        $documentsExistants = $personnel->documents->groupBy('id_type_document');
+    $estProprietaire = (int) ($user->id_personnel ?? 0) === $idPersonnel;
+    $estRh = $this->estRh($user);
+    $now = now();
 
-        $estProprietaire = (int) ($user->id_personnel ?? 0) === $idPersonnel;
-        $estRh = $this->estRh($user);
+    $documentsExistants = $personnel->documents->map(function ($doc) use ($estProprietaire, $now) {
+        $dateDepot = $doc->date_soumission ?? $doc->created_at ?? null;
+        if (is_string($dateDepot) && $dateDepot !== '') {
+            $dateDepot = \Carbon\Carbon::parse($dateDepot);
+        }
 
-        $completude = $this->calculerCompletude($personnel);
+        $limite24h = $dateDepot ? $dateDepot->copy()->addHours(24) : null;
+        $dansFenetre24h = $limite24h ? $now->lte($limite24h) : false;
 
-        $categoriesFiltrees = $estRh
-            ? $toutesCategories->filter(fn ($cat) => $cat->typesDocument->isNotEmpty())->values()
-            : $toutesCategories
-                ->map(function ($cat) use ($documentsExistants) {
-                    $catClone = clone $cat;
-                    $catClone->setRelation(
-                        'typesDocument',
-                        $cat->typesDocument
-                            ->filter(function ($typeDoc) use ($documentsExistants) {
-                                $origine = strtolower(trim((string) $typeDoc->origine));
-                                if ($origine === 'collaborateur') {
-                                    return true;
-                                }
-                                if ($origine === 'entreprise') {
-                                    return $documentsExistants->has($typeDoc->id)
-                                        && $documentsExistants->get($typeDoc->id)->isNotEmpty();
-                                }
-                                return false;
-                            })
-                            ->values()
-                    );
-                    return $catClone;
-                })
-                ->filter(fn ($cat) => $cat->typesDocument->isNotEmpty())
-                ->values();
+        $estOrigineCollab = strtolower(trim((string) ($doc->typeDocument?->origine ?? ''))) === 'collaborateur';
+        // $estVerrouille = in_array(strtoupper((string) ($doc->statut ?? '')), ['VALIDE', 'VERROUILLE'], true);
 
-        return Inertia::render('Collaborateurs/DossierDocuments', [
-            'personnel' => $personnel,
-            'categories' => $categoriesFiltrees,
-            'documentsExistants' => $documentsExistants,
-            'completude' => $completude,
-            'permissions' => [
-                'peutUploaderNouveauxCollaborateur' => $estProprietaire || $estRh,
-                'peutModifierExistantsRh' => $estRh,
-                'peutGenererEntreprise' => $estRh,
-                'peutLireEtApprouver' => $estProprietaire,
-                'estRh' => $estRh,
-            ],
-        ]);
+        $doc->setAttribute(
+            'peut_modifier_collaborateur',
+            $estProprietaire && $estOrigineCollab && $dansFenetre24h
+        );
+        $doc->setAttribute('modifier_jusqu_au', $limite24h?->toIso8601String());
+
+        return $doc;
+    })->groupBy('id_type_document');
+
+    $completude = $this->calculerCompletude($personnel);
+
+    $categoriesFiltrees = $estRh
+        ? $toutesCategories->filter(fn ($cat) => $cat->typesDocument->isNotEmpty())->values()
+        : $toutesCategories
+            ->map(function ($cat) use ($documentsExistants) {
+                $catClone = clone $cat;
+                $catClone->setRelation(
+                    'typesDocument',
+                    $cat->typesDocument
+                        ->filter(function ($typeDoc) use ($documentsExistants) {
+                            $origine = strtolower(trim((string) $typeDoc->origine));
+                            if ($origine === 'collaborateur') {
+                                return true;
+                            }
+                            if ($origine === 'entreprise') {
+                                return $documentsExistants->has($typeDoc->id)
+                                    && $documentsExistants->get($typeDoc->id)->isNotEmpty();
+                            }
+                            return false;
+                        })
+                        ->values()
+                );
+                return $catClone;
+            })
+            ->filter(fn ($cat) => $cat->typesDocument->isNotEmpty())
+            ->values();
+
+    return Inertia::render('Collaborateurs/DossierDocuments', [
+        'personnel' => $personnel,
+        'categories' => $categoriesFiltrees,
+        'documentsExistants' => $documentsExistants,
+        'completude' => $completude,
+        'permissions' => [
+            'peutUploaderNouveauxCollaborateur' => $estProprietaire,
+            'peutModifierExistantsCollaborateur' => $estProprietaire,
+            'peutModifierExistantsRh' => false,
+            'peutGenererEntreprise' => $estRh,
+            'peutLireEtApprouver' => $estProprietaire,
+            'estRh' => $estRh,
+            'estProprietaire' => $estProprietaire,
+        ],
+    ]);
+}
+
+public function modifierDocumentCollaborateur(Request $request, $idPersonnel, $idDocument)
+{
+    $idPersonnel = (int) $idPersonnel;
+    $user = auth()->user();
+
+    if ((int) ($user->id_personnel ?? 0) !== $idPersonnel) {
+        abort(403, 'Seul le collaborateur propriétaire peut modifier ses propres documents.');
     }
+
+    $request->validate([
+        'fichier' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        'observation' => 'nullable|string|max:500',
+    ]);
+
+    $personnel = Personnel::findOrFail($idPersonnel);
+    $doc = DocumentCollaborateur::with('typeDocument')
+        ->where('id_personnel', $personnel->id)
+        ->findOrFail((int) $idDocument);
+
+    if (strtolower(trim((string) ($doc->typeDocument?->origine ?? ''))) !== 'collaborateur') {
+        return back()->with('error', 'Cette action est réservée aux documents importés par le collaborateur.');
+    }
+
+    $estVerrouille = in_array(strtoupper((string) ($doc->statut ?? '')), ['VALIDE', 'VERROUILLE'], true);
+    if ($estVerrouille) {
+        return back()->with('error', 'Ce document est verrouillé et ne peut plus être modifié.');
+    }
+
+    $dateDepot = $doc->date_soumission ?? $doc->created_at ?? null;
+    if (!$dateDepot) {
+        return back()->with('error', 'Délai de modification expiré pour ce document.');
+    }
+
+    if (is_string($dateDepot)) {
+        $dateDepot = \Carbon\Carbon::parse($dateDepot);
+    }
+
+    if (now()->gt($dateDepot->copy()->addHours(24))) {
+        return back()->with('error', 'Le délai de 24 heures après téléversement est dépassé.');
+    }
+
+    DB::transaction(function () use ($request, $personnel, $doc) {
+        if ($doc->chemin_fichier && Storage::disk('public')->exists($doc->chemin_fichier)) {
+            Storage::disk('public')->delete($doc->chemin_fichier);
+        }
+
+        $nouveauChemin = $request->file('fichier')->store("dossiers_collaborateurs/{$personnel->id}", 'public');
+
+        $doc->update([
+            'chemin_fichier' => $nouveauChemin,
+            'observation' => $request->has('observation')
+                ? $request->input('observation')
+                : $doc->observation,
+        ]);
+    });
+
+    return back()->with('success', 'Votre document a bien été mis à jour.');
+}
 
     /**
      * Collaborateur : marque le document comme lu
@@ -449,50 +530,6 @@ public function approuver(Request $request, $idPersonnel, $idDocument)
         }
 
         return back()->with('success', "{$nbInseres} nouveau(x) document(s) enregistré(s) avec succès.");
-    }
-
-    /**
-     * RH : modifie/remplace UN document d'origine 'collaborateur' DÉJÀ importé
-     */
-    public function modifierDocumentCollaborateur(Request $request, $idPersonnel, $idDocument)
-    {
-        $user = auth()->user();
-
-        if (!$this->estRh($user)) {
-            abort(403, 'Action réservée aux responsables RH.');
-        }
-
-        $request->validate([
-            'fichier' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'observation' => 'nullable|string|max:500',
-        ]);
-
-        $personnel = Personnel::findOrFail((int) $idPersonnel);
-        $doc = DocumentCollaborateur::with('typeDocument')
-            ->where('id_personnel', $personnel->id)
-            ->findOrFail((int) $idDocument);
-
-        if (strtolower(trim((string) ($doc->typeDocument?->origine ?? ''))) !== 'collaborateur') {
-            return back()->with('error', 'Cette action est réservée aux documents importés par le collaborateur.');
-        }
-
-        DB::transaction(function () use ($request, $personnel, $doc) {
-            if ($doc->chemin_fichier && Storage::disk('public')->exists($doc->chemin_fichier)) {
-                Storage::disk('public')->delete($doc->chemin_fichier);
-            }
-
-            $nouveauChemin = $request->file('fichier')->store("dossiers_collaborateurs/{$personnel->id}", 'public');
-
-            $doc->update([
-                'chemin_fichier' => $nouveauChemin,
-                'date_soumission' => now(),
-                'observation' => $request->has('observation')
-                    ? $request->input('observation')
-                    : $doc->observation,
-            ]);
-        });
-
-        return back()->with('success', 'Le document du collaborateur a bien été mis à jour par les RH.');
     }
 
     /**

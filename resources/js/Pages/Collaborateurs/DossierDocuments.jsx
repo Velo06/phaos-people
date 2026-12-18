@@ -5,7 +5,6 @@ import {
     CheckCircle2,
     Clock,
     ExternalLink,
-    FileCheck,
     FilePlus2,
     FolderDown,
     Pencil,
@@ -22,26 +21,45 @@ export default function DossierDocuments({
     completude = { totalRequis: 0, totalFourni: 0, pourcentage: 0, estComplet: false },
     permissions = {
         peutUploaderNouveauxCollaborateur: false,
+        peutModifierExistantsCollaborateur: false,
         peutModifierExistantsRh: false,
         peutGenererEntreprise: false,
         peutLireEtApprouver: false,
         estRh: false,
+        estProprietaire: false,
     },
 }) {
     const { flash, errors } = usePage().props;
 
-    // Fichiers sélectionnés par le collaborateur pour les pièces non encore enregistrées
+    const estProprietaire = Boolean(
+        permissions.estProprietaire ?? permissions.peutUploaderNouveauxCollaborateur
+    );
+
     const [selectedFiles, setSelectedFiles] = useState({});
     const [observations, setObservations] = useState({});
     const [processing, setProcessing] = useState(false);
     const [generatingId, setGeneratingId] = useState(null);
-    const [actionDocId, setActionDocId] = useState(null);
 
-    // État pour la modification par un RH d'un document collaborateur déjà existant
     const [editingDocId, setEditingDocId] = useState(null);
     const [editFile, setEditFile] = useState(null);
     const [editObservation, setEditObservation] = useState('');
     const [savingEdit, setSavingEdit] = useState(false);
+
+    const estDansFenetre24h = (doc) => {
+        const refDate = doc?.date_soumission || doc?.created_at;
+        if (!refDate) return false;
+        const t = new Date(refDate).getTime();
+        if (Number.isNaN(t)) return false;
+        return Date.now() - t <= 24 * 60 * 60 * 1000;
+    };
+
+    const peutModifierDoc = (doc, estOrigineCollaborateur) => {
+        if (!estProprietaire || !estOrigineCollaborateur) return false;
+        if (typeof doc?.peut_modifier_collaborateur === 'boolean') {
+            return doc.peut_modifier_collaborateur;
+        }
+        return estDansFenetre24h(doc);
+    };
 
     const handleFileChange = (idTypeDocument, placesRestantes, fileList) => {
         const max = Math.max(0, Number(placesRestantes || 0));
@@ -62,7 +80,7 @@ export default function DossierDocuments({
 
     const handleSubmitCollaborateur = (e) => {
         e.preventDefault();
-        if (!permissions.peutUploaderNouveauxCollaborateur) return;
+        if (!estProprietaire) return;
 
         const formData = new FormData();
 
@@ -94,21 +112,21 @@ export default function DossierDocuments({
         });
     };
 
-    const ouvrirEditionRh = (doc) => {
+    const ouvrirEdition = (doc) => {
         setEditingDocId(doc.id);
         setEditFile(null);
         setEditObservation(doc.observation || '');
     };
 
-    const annulerEditionRh = () => {
+    const annulerEdition = () => {
         setEditingDocId(null);
         setEditFile(null);
         setEditObservation('');
     };
 
-    const validerEditionRh = (e, idDocument) => {
+    const validerEdition = (e, idDocument) => {
         e.preventDefault();
-        if (!editFile) return;
+        if (!editFile || !estProprietaire) return;
 
         const formData = new FormData();
         formData.append('fichier', editFile);
@@ -124,7 +142,7 @@ export default function DossierDocuments({
             {
                 forceFormData: true,
                 preserveScroll: true,
-                onSuccess: () => annulerEditionRh(),
+                onSuccess: () => annulerEdition(),
                 onFinish: () => setSavingEdit(false),
             }
         );
@@ -147,36 +165,6 @@ export default function DossierDocuments({
         );
     };
 
-    const handleMarquerLu = (idDocument) => {
-        setActionDocId(idDocument);
-        router.post(
-            route('collaborateurs.documents.marquer-lu', {
-                idPersonnel: personnel.id,
-                idDocument,
-            }),
-            {},
-            {
-                preserveScroll: true,
-                onFinish: () => setActionDocId(null),
-            }
-        );
-    };
-
-    const handleApprouver = (idDocument) => {
-        setActionDocId(idDocument);
-        router.post(
-            route('collaborateur.documents.approuver', {
-                idPersonnel: personnel.id,
-                idDocument,
-            }),
-            {},
-            {
-                preserveScroll: true,
-                onFinish: () => setActionDocId(null),
-            }
-        );
-    };
-
     const formatDateHeure = (val) => {
         if (!val) return '';
         const d = new Date(val);
@@ -192,12 +180,15 @@ export default function DossierDocuments({
         (arr) => Array.isArray(arr) && arr.length > 0
     );
 
+    const messagesErreur = Object.entries(errors || {}).flatMap(([champ, val]) =>
+        Array.isArray(val) ? val.map((m) => `${champ} : ${m}`) : [`${champ} : ${val}`]
+    );
+
     return (
         <AuthenticatedLayout>
             <Head title={`Dossier - ${personnel.prenom} ${personnel.nom}`} />
 
             <div className="max-w-5xl mx-auto space-y-6 pb-14">
-                {/* En-tête */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4 gap-4">
                     <div className="space-y-1">
                         <Link
@@ -255,7 +246,6 @@ export default function DossierDocuments({
                     </div>
                 </div>
 
-                {/* Messages Flash & Erreurs */}
                 {flash?.success && (
                     <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg text-sm font-medium">
                         {flash.success}
@@ -268,10 +258,10 @@ export default function DossierDocuments({
                     </div>
                 )}
 
-                {Object.keys(errors || {}).length > 0 && (
+                {messagesErreur.length > 0 && (
                     <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs space-y-1">
                         <p className="font-bold">Veuillez corriger les erreurs suivantes :</p>
-                        {Object.values(errors).map((err, i) => (
+                        {messagesErreur.map((err, i) => (
                             <p key={i}>• {err}</p>
                         ))}
                     </div>
@@ -302,13 +292,17 @@ export default function DossierDocuments({
                                             String(typeDoc.origine || '').toLowerCase() === 'entreprise';
 
                                         const fichiersEnAttente = selectedFiles[typeDoc.id] || [];
+                                        const docEnEdition = docsFournis.find(
+                                            (d) =>
+                                                d.id === editingDocId &&
+                                                peutModifierDoc(d, estOrigineCollaborateur)
+                                        );
 
                                         return (
                                             <div
                                                 key={typeDoc.id}
                                                 className="py-4 first:pt-1 last:pb-1 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4"
                                             >
-                                                {/* Détails du type de document + fichiers existants */}
                                                 <div className="space-y-2 max-w-2xl">
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span className="font-semibold text-sm text-slate-800">
@@ -344,136 +338,133 @@ export default function DossierDocuments({
                                                         )}
                                                     </div>
 
-                                                    {/* Fichiers déjà enregistrés */}
                                                     {docsFournis.length > 0 && (
                                                         <div className="space-y-2 pt-1">
                                                             <div className="flex flex-wrap items-center gap-2">
-                                                                {docsFournis.map((doc, idx) => {
+                                                                {docsFournis.map((doc) => {
                                                                     const estLu = Boolean(doc.date_lecture);
                                                                     const estApprouve = Boolean(doc.date_approbation);
+                                                                    const modifiable = peutModifierDoc(
+                                                                        doc,
+                                                                        estOrigineCollaborateur
+                                                                    );
 
                                                                     return (
                                                                         <div
                                                                             key={doc.id}
                                                                             className="inline-flex flex-wrap items-center gap-2 rounded-md bg-[#FFF7ED] px-2.5 py-1.5 text-xs"
                                                                         >
-
-                                                                                    {/* Statut & action document entreprise */}
-                                                                                    {estOrigineEntreprise && (
-                                                                                        <>
-                                                                                            {estApprouve ? (
-                                                                                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                                                                                                    <ShieldCheck size={12} />
-                                                                                                    Approuvé le {formatDateHeure(doc.date_approbation)}
-                                                                                                </span>
-                                                                                            ) : estLu ? (
-                                                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800 bg-[#FFEDD5] px-2 py-0.5 rounded-full">
-                                                                                                    Lu le {formatDateHeure(doc.date_lecture)} — À approuver
-                                                                                                </span>
-                                                                                            ) : (
-                                                                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
-                                                                                                    Non lu
-                                                                                                </span>
-                                                                                            )}
-
-                                                                                            {permissions.peutLireEtApprouver && !estApprouve && (
-                                                                                                <Link
-                                                                                                    href={route('collaborateur.documents.formulaire', {
-                                                                                                        idPersonnel: personnel.id,
-                                                                                                        idDocument: doc.id,
-                                                                                                    })}
-                                                                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#004B87] text-white text-[11px] font-bold hover:bg-[#003663] transition-colors"
-                                                                                                >
-                                                                                                    <span>Lire et remplir le formulaire</span>
-                                                                                                    <ExternalLink size={11} />
-                                                                                                </Link>
-                                                                                            )}
-
-                                                                                            {doc.statut_circuit === 'SIGNE_DIRECTION' && (
-                                                                                                <a
-                                                                                                    href={route('collaborateur.documents.telecharger-signe', {
-                                                                                                        idPersonnel: personnel.id,
-                                                                                                        idDocument: doc.id,
-                                                                                                    })}
-                                                                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 transition-colors"
-                                                                                                >
-                                                                                                    <span>Télécharger signé</span>
-                                                                                                </a>
-                                                                                            )}
-                                                                                        </>
+                                                                            {estOrigineEntreprise && (
+                                                                                <>
+                                                                                    {estApprouve ? (
+                                                                                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                                                                                            <ShieldCheck size={12} />
+                                                                                            Approuvé le {formatDateHeure(doc.date_approbation)}
+                                                                                        </span>
+                                                                                    ) : estLu ? (
+                                                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800 bg-[#FFEDD5] px-2 py-0.5 rounded-full">
+                                                                                            Lu le {formatDateHeure(doc.date_lecture)} — À approuver
+                                                                                        </span>
+                                                                                    ) : (
+                                                                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                                                                                            Non lu
+                                                                                        </span>
                                                                                     )}
 
-                                                                            {permissions.peutModifierExistantsRh &&
-                                                                                estOrigineCollaborateur && (
-                                                                                    <button
-                                                                                        type="button"
-                                                                                        onClick={() => ouvrirEditionRh(doc)}
-                                                                                        className="ml-1 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-900 border-l border-[#FED7AA] pl-1.5"
-                                                                                        title="Modifier ce fichier importé par le collaborateur"
-                                                                                    >
-                                                                                        <Pencil size={11} />
-                                                                                        <span>Modifier</span>
-                                                                                    </button>
-                                                                                )}
+                                                                                    {permissions.peutLireEtApprouver && !estApprouve && (
+                                                                                        <Link
+                                                                                            href={route('collaborateur.documents.formulaire', {
+                                                                                                idPersonnel: personnel.id,
+                                                                                                idDocument: doc.id,
+                                                                                            })}
+                                                                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-phaos-navy text-white text-[11px] font-bold hover:bg-[#C2410C] transition-colors"
+                                                                                        >
+                                                                                            <span>Lire et remplir le formulaire</span>
+                                                                                            <ExternalLink size={11} />
+                                                                                        </Link>
+                                                                                    )}
+
+                                                                                    {doc.statut_circuit === 'SIGNE_DIRECTION' && (
+                                                                                        <a
+                                                                                            href={route('collaborateur.documents.telecharger-signe', {
+                                                                                                idPersonnel: personnel.id,
+                                                                                                idDocument: doc.id,
+                                                                                            })}
+                                                                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 transition-colors"
+                                                                                        >
+                                                                                            <span>Télécharger signé</span>
+                                                                                        </a>
+                                                                                    )}
+                                                                                </>
+                                                                            )}
+
+                                                                            {modifiable && (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => ouvrirEdition(doc)}
+                                                                                    className="ml-1 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-900 border-l border-[#FED7AA] pl-1.5"
+                                                                                    title="Modifier ce fichier (disponible pendant 24h après téléversement)"
+                                                                                >
+                                                                                    <Pencil size={11} />
+                                                                                    <span>Modifier (24h)</span>
+                                                                                </button>
+                                                                            )}
                                                                         </div>
                                                                     );
                                                                 })}
                                                             </div>
 
-                                                            {/* Formulaire inline de modification d'un document collaborateur par le RH */}
-                                                            {permissions.peutModifierExistantsRh &&
-                                                                docsFournis.some((d) => d.id === editingDocId) && (
-                                                                    <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-2.5">
-                                                                        <p className="text-xs font-bold text-amber-900">
-                                                                            Remplacer le fichier importé par le collaborateur
-                                                                        </p>
-                                                                        <input
-                                                                            type="file"
-                                                                            accept=".pdf,.jpg,.jpeg,.png"
-                                                                            onChange={(e) =>
-                                                                                setEditFile(e.target.files?.[0] || null)
+                                                            {docEnEdition && (
+                                                                <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-2.5">
+                                                                    <p className="text-xs font-bold text-amber-900">
+                                                                        Remplacer le fichier importé (fenêtre de 24h)
+                                                                    </p>
+                                                                    <input
+                                                                        type="file"
+                                                                        accept=".pdf,.jpg,.jpeg,.png"
+                                                                        onChange={(e) =>
+                                                                            setEditFile(e.target.files?.[0] || null)
+                                                                        }
+                                                                        className="block w-full text-xs text-slate-700"
+                                                                    />
+                                                                    <input
+                                                                        type="text"
+                                                                        placeholder="Observation..."
+                                                                        value={editObservation}
+                                                                        onChange={(e) =>
+                                                                            setEditObservation(e.target.value)
+                                                                        }
+                                                                        className="phaos-input text-xs py-1.5"
+                                                                    />
+                                                                    <div className="flex items-center gap-2">
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={!editFile || savingEdit}
+                                                                            onClick={(e) =>
+                                                                                validerEdition(e, docEnEdition.id)
                                                                             }
-                                                                            className="block w-full text-xs text-slate-700"
-                                                                        />
-                                                                        <input
-                                                                            type="text"
-                                                                            placeholder="Observation..."
-                                                                            value={editObservation}
-                                                                            onChange={(e) =>
-                                                                                setEditObservation(e.target.value)
-                                                                            }
-                                                                            className="phaos-input text-xs py-1.5"
-                                                                        />
-                                                                        <div className="flex items-center gap-2">
-                                                                            <button
-                                                                                type="button"
-                                                                                disabled={!editFile || savingEdit}
-                                                                                onClick={(e) =>
-                                                                                    validerEditionRh(e, editingDocId)
-                                                                                }
-                                                                                className="phaos-btn-primary text-xs py-1.5 px-3"
-                                                                            >
-                                                                                {savingEdit
-                                                                                    ? 'Mise à jour...'
-                                                                                    : 'Valider le remplacement'}
-                                                                            </button>
-                                                                            <button
-                                                                                type="button"
-                                                                                onClick={annulerEditionRh}
-                                                                                className="text-xs font-semibold text-slate-600 hover:text-slate-800 px-2 py-1"
-                                                                            >
-                                                                                Annuler
-                                                                            </button>
-                                                                        </div>
+                                                                            className="phaos-btn-primary text-xs py-1.5 px-3"
+                                                                        >
+                                                                            {savingEdit
+                                                                                ? 'Mise à jour...'
+                                                                                : 'Valider le remplacement'}
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={annulerEdition}
+                                                                            className="text-xs font-semibold text-slate-600 hover:text-slate-800 px-2 py-1"
+                                                                        >
+                                                                            Annuler
+                                                                        </button>
                                                                     </div>
-                                                                )}
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     )}
                                                 </div>
 
-                                                {/* Actions : upload collaborateur ou génération RH */}
                                                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                                                    {permissions.peutUploaderNouveauxCollaborateur &&
+                                                    {estProprietaire &&
                                                         estOrigineCollaborateur &&
                                                         placesRestantes > 0 && (
                                                             <div className="flex flex-col gap-2 min-w-[260px]">
@@ -521,7 +512,7 @@ export default function DossierDocuments({
                                                             type="button"
                                                             disabled={generatingId === typeDoc.id}
                                                             onClick={() => handleGenererEntreprise(typeDoc.id)}
-                                                            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#004B87] text-white hover:bg-[#003766] disabled:opacity-50 transition-colors"
+                                                            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-phaos-navy text-white hover:bg-[#C2410C] disabled:opacity-50 transition-colors"
                                                         >
                                                             <FilePlus2 size={14} />
                                                             <span>
@@ -542,8 +533,7 @@ export default function DossierDocuments({
                         ))
                     )}
 
-                    {/* Bouton d'enregistrement des nouveaux documents collaborateur */}
-                    {permissions.peutUploaderNouveauxCollaborateur &&
+                    {estProprietaire &&
                         categories.length > 0 &&
                         aAuMoinsUnNouveauFichier && (
                             <div className="flex justify-end pt-2">
