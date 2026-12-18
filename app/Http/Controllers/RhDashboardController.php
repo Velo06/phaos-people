@@ -74,7 +74,7 @@ class RhDashboardController extends Controller
         ? TypePermission::orderBy('libelle')->get(['id', 'code', 'libelle'])
         : collect();
     // var_dump($typesPermission);
-    
+
     // Vérifier si le type sélectionné est bien "Permission"
     $typeAbsenceSelectionne = $typeAbsenceId
         ? $typesAbsence->firstWhere('id', (int) $typeAbsenceId)
@@ -230,28 +230,23 @@ class RhDashboardController extends Controller
     ]);
 }
 
-    private function evaluerEtapesOnboarding(Personnel $personnel): array
-    {
-        if (method_exists($personnel, 'onboarding') && $personnel->onboarding) {
-            $etapes = method_exists($personnel->onboarding, 'etapes')
-                ? $personnel->onboarding->etapes
-                : collect();
-
-            if ($etapes->isNotEmpty()) {
-                return $etapes->map(fn ($e) => [
-                    'label' => $e->libelle,
-                    'fait' => (bool) $e->est_termine,
-                ])->values()->all();
-            }
-        }
-
-        return [
-            ['label' => 'Création du compte SIRH', 'fait' => true],
-            ['label' => 'Affectation poste & service', 'fait' => !empty($personnel->id_poste)],
-            ['label' => 'Validation du dossier administratif', 'fait' => !empty($personnel->cin) || !empty($personnel->numero_cnaps)],
-            ['label' => 'Remise des équipements & accès', 'fait' => !empty($personnel->email_pro) || !empty($personnel->email)],
-        ];
+private function evaluerEtapesOnboarding(Personnel $personnel): array
+{
+    $toutesEtapes = \App\Models\EtapeOnboarding::orderBy('id')->get();
+    if ($toutesEtapes->isEmpty()) {
+        return [];
     }
+
+    $idsValides = $personnel->onboarding
+        ->where('valide', true)
+        ->pluck('id_etape_onboarding')
+        ->all();
+
+    return $toutesEtapes->map(fn ($e) => [
+        'label' => $e->titre ?? $e->libelle ?? "Étape {$e->id}",
+        'fait' => in_array($e->id, $idsValides, true),
+    ])->values()->all();
+}  
 
     private function compterJoursOuvrables(Carbon $debut, Carbon $fin): float|int
     {

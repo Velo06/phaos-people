@@ -434,47 +434,41 @@ public static function calculerCompletudeDossier($personnel, $typesDocumentsRequ
     ];
 }
 
-    private function calculerEtatOnboarding(Personnel $personnel): array
-    {
-        // Si une relation onboarding / tachesOnboarding existe sur Personnel, on l'exploite dynamiquement
-        if (method_exists($personnel, 'onboarding') && $personnel->onboarding) {
-            $ob = $personnel->onboarding;
-            $etapes = method_exists($ob, 'etapes') ? $ob->etapes : collect();
-            $total = $etapes->count();
-            $faites = $etapes->where('est_termine', true)->count();
-            $pourcentage = $total > 0 ? (int) round(($faites / $total) * 100) : (int) ($ob->progression ?? 100);
+private function calculerEtatOnboarding(Personnel $personnel): array
+{
+    $lignes = $personnel->onboarding()->with('etape')->get();
+    $totalEtapes = \App\Models\EtapeOnboarding::count();
 
-            return [
-                'statut' => $pourcentage >= 100 ? 'TERMINE' : ($pourcentage > 0 ? 'EN_COURS' : 'NON_DEMARRE'),
-                'libelle_statut' => $pourcentage >= 100 ? 'Intégration terminée' : ($pourcentage > 0 ? 'Intégration en cours' : 'À démarrer'),
-                'pourcentage' => $pourcentage,
-                'etapes_faites' => $faites,
-                'etapes_total' => $total,
-                'prochaine_etape' => $etapes->firstWhere('est_termine', false)?->libelle ?? null,
-            ];
-        }
-
-        // Fallback structuré si le module onboarding n'est pas encore relié en base
-        $etapes = [
-            ['label' => 'Création du compte SIRH', 'fait' => true],
-            ['label' => 'Affectation poste & service', 'fait' => !empty($personnel->id_poste)],
-            ['label' => 'Validation du dossier administratif', 'fait' => false],
-            ['label' => 'Remise des équipements & accès', 'fait' => false],
-        ];
-
-        $total = count($etapes);
-        $faites = collect($etapes)->where('fait', true)->count();
-        $pourcentage = (int) round(($faites / $total) * 100);
-
+    if ($totalEtapes === 0) {
         return [
-            'statut' => $pourcentage >= 100 ? 'TERMINE' : 'EN_COURS',
-            'libelle_statut' => $pourcentage >= 100 ? 'Intégration terminée' : 'Intégration en cours',
-            'pourcentage' => $pourcentage,
-            'etapes_faites' => $faites,
-            'etapes_total' => $total,
-            'prochaine_etape' => collect($etapes)->firstWhere('fait', false)['label'] ?? null,
+            'statut' => 'NON_DEMARRE',
+            'libelle_statut' => 'Aucune intégration',
+            'pourcentage' => 0,
+            'etapes_faites' => 0,
+            'etapes_total' => 0,
+            'prochaine_etape' => null,
         ];
     }
+
+    $idsValides = $lignes->where('valide', true)->pluck('id_etape_onboarding')->unique();
+    $faites = $idsValides->count();
+    $pourcentage = (int) round(($faites / $totalEtapes) * 100);
+
+    $prochaineEtape = \App\Models\EtapeOnboarding::whereNotIn('id', $idsValides)
+        ->orderBy('id')
+        ->first();
+
+    return [
+        'statut' => $pourcentage >= 100 ? 'TERMINE' : ($pourcentage > 0 ? 'EN_COURS' : 'NON_DEMARRE'),
+        'libelle_statut' => $pourcentage >= 100
+            ? 'Intégration terminée'
+            : ($pourcentage > 0 ? 'Intégration en cours' : 'À démarrer'),
+        'pourcentage' => $pourcentage,
+        'etapes_faites' => $faites,
+        'etapes_total' => $totalEtapes,
+        'prochaine_etape' => $prochaineEtape?->titre ?? $prochaineEtape?->libelle ?? null,
+    ];
+}
 
     public function chefHierarchique()
     {

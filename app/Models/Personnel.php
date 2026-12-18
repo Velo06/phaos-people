@@ -106,4 +106,8 @@ class Personnel extends Model
     public function demandesAbsences():HasMany {
         return $this->hasMany(DemandeAbsence::class, 'id_personnel');
     }
+
+    public function onboarding():HasMany {
+        return $this->hasMany(OnboardingCollaborateur::class, 'id_personnel');
+    }
 }

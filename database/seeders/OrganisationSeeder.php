@@ -44,10 +44,10 @@ class OrganisationSeeder extends Seeder
             ['code' => 'REFUSE', 'libelle' => 'Refuse'],
         ]);
 
-        DB::table('circuit_validation')->insert([
-            ['circuit' => 'ABSENCE', 'libelle' => 'Validation Supérieur Hiérarchique', 'id_role_responsable' => 4, 'ordre' => 1],
-            ['circuit' => 'ABSENCE', 'libelle' => 'Validation RH', 'id_role_responsable' => 2, 'ordre' => 2],
-            ['circuit' => 'ABSENCE', 'libelle' => 'Validation Direction', 'id_role_responsable' => 3, 'ordre' => 3],
-        ]);
+        // DB::table('circuit_validation')->insert([
+        //     ['circuit' => 'ABSENCE', 'libelle' => 'Validation Supérieur Hiérarchique', 'id_role_responsable' => 4, 'ordre' => 1],
+        //     ['circuit' => 'ABSENCE', 'libelle' => 'Validation RH', 'id_role_responsable' => 2, 'ordre' => 2],
+        //     ['circuit' => 'ABSENCE', 'libelle' => 'Validation Direction', 'id_role_responsable' => 3, 'ordre' => 3],
+        // ]);
     }
 }

@@ -18,13 +18,13 @@ class RhCollaborateurDetailController extends Controller
     $idPersonnelConnecte = (int) ($user?->id_personnel ?? 0);
 
     $relations = [
-        'poste_actuel',
+        'posteActuel',
         'departement',
-        'chef_hierarchique',
-        'situation_matrimoniale',
+        'chefHierarchique',
+        'situationMatrimoniale',
         'contactsUrgence',
-        'historique_contrats.type_contrat',
-        'historique_postes.poste',
+        'historiqueContrats.typeContrat',
+        'historiquePostes.poste',
         'diplomes.diplome',
         'diplomes.filiere',
         'competences.competence',
@@ -68,7 +68,7 @@ class RhCollaborateurDetailController extends Controller
             'peut_editer' => $peutEditer,
             'peut_voir_dossier' => $peutVoirDossier,
             'est_rh' => $estRh,
-            'url_retour' => $urlRetour, 
+            'url_retour' => $urlRetour,
         ],
         'postesDisponibles' => class_exists(\App\Models\Poste::class)
             ? \App\Models\Poste::orderBy('libelle')->get(['id', 'libelle'])

@@ -43,7 +43,7 @@ export default function ComptesAValider({ utilisateursEnAttente = [] }) {
                                         <th className="p-3">Matricule & Nom</th>
                                         <th className="p-3">Poste / Département</th>
                                         <th className="p-3">Login / Rôle</th>
-                                        <th className="p-3">Date de demande</th>
+                                        <th className="p-3">Date d'entrée</th>
                                         <th className="p-3 text-right">Action</th>
                                     </tr>
                                 </thead>
@@ -69,7 +69,7 @@ export default function ComptesAValider({ utilisateursEnAttente = [] }) {
                                                     <div className="text-xs text-sky-600 font-semibold">{u.role?.libelle}</div>
                                                 </td>
                                                 <td className="p-3 text-xs text-slate-500">
-                                                    {new Date(u.created_at).toLocaleDateString('fr-FR', {
+                                                    {new Date(p.date_entree).toLocaleDateString('fr-FR', {
                                                         day: '2-digit',
                                                         month: 'short',
                                                         year: 'numeric'
