@@ -14,7 +14,7 @@ return new class extends Migration
             $table->foreignId('id_personnel')->constrained('personnel')->onDelete('cascade');
             $table->foreignId('id_diplome')->constrained('diplome')->onDelete('cascade');
             $table->string('etablissement', 100);
-            $table->foreignId('id_filiere')->nullable()->constrained('filiere')->onDelete('cascade');
+            $table->foreignId('id_filiere')->constrained('filiere')->onDelete('cascade');
             $table->integer('annee');
         });
 

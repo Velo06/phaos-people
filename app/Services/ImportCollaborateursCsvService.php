@@ -120,9 +120,14 @@ class ImportCollaborateursCsvService
     $diplomes = $this->decoderJsonColonne($row['diplome'] ?? null, 'diplome');
     $competences = $this->decoderJsonColonne($row['competence'] ?? null, 'competence');
     $langues = $this->decoderJsonColonne($row['langue'] ?? null, 'langue');
+    $filiereCsv = trim((string) (
+        $row['filiere']
+        ?? $row['filiere_diplome']
+        ?? ''
+    ));
 
     // 3. Résoudre / créer les référentiels principaux
-    $idSituation = $this->resoudreOuCreerReferentiel('situation_matrimoniale', $row['situation_matrimoniale'] ?? null);
+    $idSituation = $this->resoudreOuCreerReferentiel('situation_matrimoiniale', $row['situation_matrimoniale'] ?? null);
     $idDepartement = $this->resoudreOuCreerReferentiel('departement', $row['departement'] ?? null);
     if (!$idDepartement) {
         throw new \InvalidArgumentException('Le département est obligatoire.');
@@ -300,10 +305,20 @@ class ImportCollaborateursCsvService
         if ($libelleDiplome === '') {
             continue;
         }
+
         $idDiplome = $this->resoudreOuCreerReferentiel('diplome', $libelleDiplome);
-        $idFiliere = !empty($dip['filiere'])
-            ? $this->resoudreOuCreerReferentiel('filiere', (string) $dip['filiere'])
-            : (!empty($dip['id_filiere']) ? (int) $dip['id_filiere'] : null);
+
+        $libelleFiliere = trim((string) ($dip['filiere'] ?? ''));
+        if ($libelleFiliere === '' && $filiereCsv !== '') {
+            $libelleFiliere = $filiereCsv;
+        }
+
+        $idFiliere = null;
+        if ($libelleFiliere !== '') {
+            $idFiliere = $this->resoudreOuCreerFiliere($libelleFiliere);
+        } elseif (!empty($dip['id_filiere'])) {
+            $idFiliere = (int) $dip['id_filiere'];
+        }
 
         \App\Models\DiplomeCollaborateur::create([
             'id_personnel' => $personnel->id,
@@ -537,4 +552,54 @@ private function resoudreOuCreerCompetence(string $valeur): ?int
         $clean = preg_replace('/\s+/u', ' ', trim($texte));
         return mb_strtolower((string) $clean, 'UTF-8');
     }
+    private function resoudreOuCreerFiliere(string $valeur): ?int
+{
+    $valeur = trim($valeur);
+    if ($valeur === '' || !Schema::hasTable('filiere')) {
+        return null;
+    }
+
+    $colonneLibelle = Schema::hasColumn('filiere', 'libelle')
+        ? 'libelle'
+        : (Schema::hasColumn('filiere', 'nom') ? 'nom' : null);
+
+    if (!$colonneLibelle) {
+        return null;
+    }
+
+    $cible = $this->normaliserCleOuValeur($valeur);
+    $existant = DB::table('filiere')
+        ->whereNotNull($colonneLibelle)
+        ->get()
+        ->first(fn ($item) => $this->normaliserCleOuValeur((string) ($item->{$colonneLibelle} ?? '')) === $cible);
+
+    if ($existant) {
+        return (int) $existant->id;
+    }
+
+    $insert = [$colonneLibelle => $valeur];
+    if (Schema::hasColumn('filiere', 'code')) {
+        $insert['code'] = Str::upper(Str::slug($valeur, '_'));
+    }
+    if (Schema::hasColumn('filiere', 'created_at')) {
+        $insert['created_at'] = now();
+        $insert['updated_at'] = now();
+    }
+
+    try {
+        return (int) DB::table('filiere')->insertGetId($insert);
+    } catch (\Illuminate\Database\QueryException $e) {
+        if (($e->errorInfo[0] ?? null) === '23505' && DB::getDriverName() === 'pgsql') {
+            $seq = DB::selectOne("SELECT pg_get_serial_sequence(?, 'id') AS seq", ['filiere']);
+            if ($seq && !empty($seq->seq)) {
+                DB::statement(
+                    "SELECT setval(?, COALESCE((SELECT MAX(id) FROM \"filiere\"), 1), (SELECT EXISTS(SELECT 1 FROM \"filiere\")))",
+                    [$seq->seq]
+                );
+                return (int) DB::table('filiere')->insertGetId($insert);
+            }
+        }
+        throw $e;
+    }
+}
 }
