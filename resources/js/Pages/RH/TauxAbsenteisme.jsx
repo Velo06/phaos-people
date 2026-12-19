@@ -212,7 +212,7 @@ export default function TauxAbsenteisme({
                             {resume.taux_global ?? 0} %
                         </div>
                     </div>
-                    <div className="phaos-card">
+                    {/* <div className="phaos-card">
                         <span className="text-xs text-slate-500">Jours d'absence / Ouvrables</span>
                         <div className="text-2xl font-extrabold text-phaos-navy mt-1">
                             {resume.jours_absence_total ?? 0} j{' '}
@@ -220,7 +220,7 @@ export default function TauxAbsenteisme({
                                 / {resume.jours_ouvrables_total ?? 0} j
                             </span>
                         </div>
-                    </div>
+                    </div> */}
                     <div className="phaos-card">
                         <span className="text-xs text-slate-500">Collaborateurs concernés</span>
                         <div className="text-2xl font-extrabold text-phaos-navy mt-1">

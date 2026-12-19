@@ -529,7 +529,7 @@ private function calculerEtatOnboarding(Personnel $personnel): array
         $onboardingEnCours = $progressionsOnboarding->where('statut', '!=', 'TERMINE')->count();
         $tauxMoyenOnboarding = $nbEquipe > 0
             ? (int) round($progressionsOnboarding->avg('pourcentage'))
-            : 100;
+            : 0;
 
         // 3. SYNTHÈSE TAUX D'ABSENTÉISME DE L'ÉQUIPE (Mois courant)
         $debutMois = Carbon::today()->startOfMonth();

@@ -191,7 +191,7 @@ export default function CreationCollaborateur({
                     <div className="flex items-center justify-between border-b pb-2">
                         <h2 className="text-xs font-bold text-phaos-navy uppercase tracking-wider flex items-center gap-2">
                             <FileSpreadsheet size={15} className="text-orange-600" />
-                            <span>Import en masse par fichier CSV (Tout ou rien)</span>
+                            <span>Import en masse par fichier CSV</span>
                         </h2>
                         <span className="text-[11px] text-slate-500">
                             En cas d'erreur sur une ligne, aucune création n'est enregistrée.
