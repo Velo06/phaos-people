@@ -30,7 +30,7 @@ class RhDashboardController extends Controller
             $etapes = $this->evaluerEtapesOnboarding($p);
             $total = count($etapes);
             $faites = collect($etapes)->where('fait', true)->count();
-            $pourcentage = $total > 0 ? (int) round(($faites / $total) * 100) : 100;
+            $pourcentage = $total > 0 ? (int) round(($faites / $total) * 100) : 0;
 
             return [
                 'id' => $p->id,
