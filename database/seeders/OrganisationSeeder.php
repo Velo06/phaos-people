@@ -12,29 +12,40 @@ class OrganisationSeeder extends Seeder
         // Départements types pour PHAOS
         DB::table('departement')->insert([
             ['libelle' => 'Administration et support', 'department_code' => 'DEP-ADM'],
-            ['libelle' => 'Pole business et strategie', 'department_code' => 'DEP-BIZ'],
+            ['libelle' => 'Pole business et stratégie', 'department_code' => 'DEP-BIZ'],
             ['libelle' => 'Pole Projets', 'department_code' => 'DEP-PRO'],
-            ['libelle' => 'Pole technique et bureau d\'etudes', 'department_code' => 'DEP-BE'],
+            ['libelle' => 'Pole technique et bureau d\'études', 'department_code' => 'DEP-BE'],
         ]);
 
         // Postes types
         DB::table('poste')->insert([
             ['libelle' => 'Directeur Général'],
+            ['libelle' => 'Directeur Général Adjoint'],
+            ['libelle' => 'Commercial'],
+            ['libelle' => 'Assistant administratif'],
+            ['libelle' => 'Assistant financier'],
+            ['libelle' => 'Chef de projet'],
+            ['libelle' => 'Ingénieur énergetique'],
+            ['libelle' => 'Sociologue'],
+            ['libelle' => 'Informaticien'],
+            ['libelle' => 'Anthropologue'],
+            ['libelle' => 'Économiste'],
+            ['libelle' => 'Environnementaliste'],
             ['libelle' => 'Responsable RH'],
-            ['libelle' => 'Ingénieur Consultant'],
-            ['libelle' => 'Développeur Full-Stack'],
         ]);
 
         DB::table('type_absence')->insert([
-            ['code' => 'CONGE', 'libelle' => 'Conge'],
+            ['code' => 'CONGE', 'libelle' => 'Congé'],
             ['code' => 'PERMISSION', 'libelle' => 'Permission'],
-            ['code' => 'REGULARISATION', 'libelle' => 'Regularisation'],
+            ['code' => 'REGULARISATION', 'libelle' => 'Régularisation'],
         ]);
 
         DB::table('type_permission')->insert([
             ['code' => 'BANQUE_HEURE', 'id_type_absence' => 2 ,'libelle' => 'Banque d\'heure'],
-            ['code' => 'EVENEMENT_FAMILIAL', 'id_type_absence' => 2 ,'libelle' => 'Evenement familial'],
-            ['code' => 'MALADIE', 'id_type_absence' => 2 ,'libelle' => 'Maladie'],
+            ['code' => 'EVENEMENT_FAMILIAL', 'id_type_absence' => 2 ,'libelle' => 'Droit familial'],
+            ['code' => 'MALADIE', 'id_type_absence' => 2 ,'libelle' => 'Repos maladie'],
+            ['code' => 'DEMENAGEMENT', 'id_type_absence' => 2 ,'libelle' => 'Déménagement'],
+            ['code' => 'AUTRE', 'id_type_absence' => 2 ,'libelle' => 'Autre'],
         ]);
 
         DB::table('statut_absence')->insert([
@@ -44,10 +55,10 @@ class OrganisationSeeder extends Seeder
             ['code' => 'REFUSE', 'libelle' => 'Refuse'],
         ]);
 
-        // DB::table('circuit_validation')->insert([
-        //     ['circuit' => 'ABSENCE', 'libelle' => 'Validation Supérieur Hiérarchique', 'id_role_responsable' => 4, 'ordre' => 1],
-        //     ['circuit' => 'ABSENCE', 'libelle' => 'Validation RH', 'id_role_responsable' => 2, 'ordre' => 2],
-        //     ['circuit' => 'ABSENCE', 'libelle' => 'Validation Direction', 'id_role_responsable' => 3, 'ordre' => 3],
-        // ]);
+        DB::table('circuit_validation')->insert([
+            ['circuit' => 'ABSENCE', 'libelle' => 'Validation Supérieur Hiérarchique', 'id_role_responsable' => 4, 'ordre' => 1],
+            ['circuit' => 'ABSENCE', 'libelle' => 'Validation RH', 'id_role_responsable' => 2, 'ordre' => 2],
+            ['circuit' => 'ABSENCE', 'libelle' => 'Validation Direction', 'id_role_responsable' => 3, 'ordre' => 3],
+        ]);
     }
 }

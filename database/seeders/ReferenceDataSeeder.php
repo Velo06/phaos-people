@@ -29,9 +29,10 @@ class ReferenceDataSeeder extends Seeder
         ]);
 
         DB::table('situation_matrimoiniale')->insertOrIgnore([
-            ['libelle' => 'Celibataire'],
+            ['libelle' => 'Célibataire'],
             ['libelle' => 'Veuf(ve)'],
-            ['libelle' => 'Marie(e)'],
+            ['libelle' => 'Marié(e)'],
+            ['libelle' => 'Divorcé(e)'],
         ]);
 
         DB::table('competence')->insertOrIgnore([
@@ -42,8 +43,10 @@ class ReferenceDataSeeder extends Seeder
 
         DB::table('type_contrat')->insertOrIgnore([
             ['libelle' => 'CDI'],
+            ['libelle' => 'CDD'],
             ['libelle' => 'Stage'],
             ['libelle' => 'Alternance'],
+            ['libelle' => 'Freelance'],
         ]);
     }
 }
