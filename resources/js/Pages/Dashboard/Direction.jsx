@@ -260,9 +260,9 @@ export default function Direction({
                             <span className="text-3xl font-extrabold text-phaos-navy">
                                 {taux_absenteisme}%
                             </span>
-                            <span className="text-[11px] font-semibold text-slate-500">
+                            {/* <span className="text-[11px] font-semibold text-slate-500">
                                 {jours_absence_total}j / {jours_ouvrables_total}j ouvrés
-                            </span>
+                            </span> */}
                         </div>
 
                         <div className="flex items-center justify-between text-[11px]">

@@ -159,6 +159,51 @@ class RhDashboardController extends Controller
         ? round(($totalJoursAbsence / $totalJoursOuvrables) * 100, 2)
         : 0;
 
+    // Série historique sur 12 mois (jusqu'au mois filtré)
+    $serieMensuelle = [];
+    $effectifActif = $collaborateurs->count();
+
+    for ($i = 11; $i >= 0; $i--) {
+        $mDebut = $debutMois->copy()->subMonths($i)->startOfMonth();
+        $mFin = $mDebut->copy()->endOfMonth();
+        $joursOuvrablesM = $this->compterJoursOuvrables($mDebut, $mFin);
+
+        $queryM = DemandeAbsence::whereIn('id_personnel', $collaborateurIds)
+            ->where(function ($q) use ($mDebut, $mFin) {
+                $q->whereBetween('date_debut', [$mDebut->toDateString(), $mFin->toDateString()])
+                    ->orWhereBetween('date_fin', [$mDebut->toDateString(), $mFin->toDateString()])
+                    ->orWhere(function ($sub) use ($mDebut, $mFin) {
+                        $sub->where('date_debut', '<=', $mDebut->toDateString())
+                            ->where('date_fin', '>=', $mFin->toDateString());
+                    });
+            })
+            ->whereHas('statut', fn ($q) => $q->whereIn('code', ['VALIDE', 'APPROUVEE', 'ACCEPTEE']));
+
+        if (!empty($typeAbsenceId)) {
+            $queryM->where('id_type_absence', (int) $typeAbsenceId);
+        }
+
+        if (!empty($typePermissionId)) {
+            $queryM->where('id_type_permission', (int) $typePermissionId);
+        }
+
+        $joursM = $queryM->get()->sum(function ($abs) use ($mDebut, $mFin) {
+            $d1 = Carbon::parse($abs->date_debut)->max($mDebut);
+            $d2 = Carbon::parse($abs->date_fin ?? $abs->date_debut)->min($mFin);
+            return $this->compterJoursOuvrables($d1, $d2);
+        });
+
+        $denomM = $effectifActif * $joursOuvrablesM;
+        $tauxM = $denomM > 0 ? round(($joursM / $denomM) * 100, 2) : 0;
+
+        $serieMensuelle[] = [
+            'mois' => $mDebut->format('Y-m'),
+            'label' => $mDebut->translatedFormat('M. Y'),
+            'jours_absence' => (float) $joursM,
+            'taux' => $tauxM,
+        ];
+    }
+
     return Inertia::render('RH/TauxAbsenteisme', [
         'filtres' => [
             'mois' => $mois,
@@ -177,6 +222,7 @@ class RhDashboardController extends Controller
             'collaborateurs_absents' => $detailsCollaborateurs->where('jours_absence', '>', 0)->count(),
         ],
         'collaborateurs' => $detailsCollaborateurs,
+        'serieMensuelle' => $serieMensuelle
     ]);
 }
 
@@ -246,7 +292,7 @@ private function evaluerEtapesOnboarding(Personnel $personnel): array
         'label' => $e->titre ?? $e->libelle ?? "Étape {$e->id}",
         'fait' => in_array($e->id, $idsValides, true),
     ])->values()->all();
-}  
+}
 
     private function compterJoursOuvrables(Carbon $debut, Carbon $fin): float|int
     {

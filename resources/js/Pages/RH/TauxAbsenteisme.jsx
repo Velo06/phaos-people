@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, Filter, RotateCcw } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import GraphiqueAbsenteisme from '@/Components/GraphiqueAbsenteisme';
 import '@/../css/collaborateur.css';
 
 export default function TauxAbsenteisme({
@@ -11,6 +12,7 @@ export default function TauxAbsenteisme({
     typesPermission = [],
     resume = {},
     collaborateurs = [],
+    serieMensuelle = []
 }) {
     const selectedTypeAbsence = typesAbsence.find(
         (t) => String(t.id) === String(filtres.type_absence_id || '')
@@ -229,6 +231,14 @@ export default function TauxAbsenteisme({
                     </div>
                 </div>
 
+                <GraphiqueAbsenteisme
+                    serie={serieMensuelle}
+                    moisActif={filtres.mois || ''}
+                    onSelectMois={(nouveauMois) =>
+                        appliquerFiltres({ ...filtres, mois: nouveauMois })
+                    }
+                />
+
                 {/* Tableau détaillé par collaborateur */}
                 <div className="phaos-card overflow-x-auto">
                     <table className="w-full text-left border-collapse text-sm">
@@ -236,8 +246,6 @@ export default function TauxAbsenteisme({
                             <tr className="border-b border-slate-200 text-[11px] uppercase text-slate-500">
                                 <th className="py-2.5 pr-4">Collaborateur</th>
                                 <th className="py-2.5 pr-4">Département</th>
-                                <th className="py-2.5 pr-4 text-center">Demandes</th>
-                                <th className="py-2.5 pr-4 text-right">Jours d'absence</th>
                                 <th className="py-2.5 text-right">Taux</th>
                             </tr>
                         </thead>
@@ -253,12 +261,6 @@ export default function TauxAbsenteisme({
                                         )}
                                     </td>
                                     <td className="py-2.5 pr-4 text-slate-600">{c.departement}</td>
-                                    <td className="py-2.5 pr-4 text-center text-slate-700">
-                                        {c.nb_demandes}
-                                    </td>
-                                    <td className="py-2.5 pr-4 text-right font-medium text-slate-700">
-                                        {c.jours_absence} j
-                                    </td>
                                     <td className="py-2.5 text-right">
                                         <span
                                             className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
