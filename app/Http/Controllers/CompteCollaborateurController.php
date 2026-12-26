@@ -70,9 +70,17 @@ class CompteCollaborateurController extends Controller
             ];
         });
 
+        $statutPersonnel = (string) $request->input('statut', 'tous'); // tous | actif | inactif
+
+        if (in_array($statutPersonnel, ['actif', 'inactif'], true)) {
+            $query->whereHas('personnel', fn ($pq) => $pq->where('statut', $statutPersonnel));
+        }
+
         $totalComptes = Utilisateur::count();
         $totalValides = Utilisateur::whereNotNull('date_validation')->count();
         $totalEnAttente = Utilisateur::whereNull('date_validation')->count();
+        $totalActifs = Utilisateur::whereHas('personnel', fn ($pq) => $pq->where('statut', 'actif'))->count();
+        $totalInactifs = Utilisateur::whereHas('personnel', fn ($pq) => $pq->where('statut', 'inactif'))->count();
 
         return Inertia::render('RH/ComptesCollaborateurs', [
             'comptes' => $comptes,
@@ -80,10 +88,13 @@ class CompteCollaborateurController extends Controller
                 'total' => $totalComptes,
                 'valides' => $totalValides,
                 'en_attente' => $totalEnAttente,
+                'actifs' => $totalActifs,
+                'inactifs' => $totalInactifs,
             ],
             'filters' => [
                 'search' => $search,
                 'validation' => $statutValidation,
+                'statut' => $statutPersonnel,
             ],
         ]);
     }
