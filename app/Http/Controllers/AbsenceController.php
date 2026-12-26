@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DemandeAbsence;
+use App\Models\Departement;
 use App\Models\TypeAbsence;
 use App\Models\TypePermission;
 use App\Models\StatutAbsence;
@@ -391,30 +392,35 @@ class AbsenceController extends Controller
             $dateMois = Carbon::today()->startOfMonth();
         }
 
+        $codesStatuts = ['EN_ATTENTE', 'EN_COURS', 'VALIDE'];
+
         $absences = DemandeAbsence::with([
-            'personnel',
+            'personnel.departement',
             'typeAbsence',
             'typePermission',
             'interim',
             'statut',
         ])
-            ->whereHas('statut', fn ($q) => $q->where('code', 'VALIDE'))
+            ->whereHas('statut', fn ($q) => $q->whereIn('code', $codesStatuts))
             ->where(function ($q) use ($aujourdhui) {
                 $q->where('date_fin', '>=', $aujourdhui)
-                ->orWhere(function ($sub) use ($aujourdhui) {
-                    $sub->whereNull('date_fin')->where('date_debut', '>=', $aujourdhui);
-                });
+                    ->orWhere(function ($sub) use ($aujourdhui) {
+                        $sub->whereNull('date_fin')->where('date_debut', '>=', $aujourdhui);
+                    });
             })
             ->orderBy('date_debut')
             ->get()
             ->map(function ($d) use ($idPersonnel) {
                 $dateDebut = Carbon::parse($d->date_debut)->toDateString();
                 $dateFin = Carbon::parse($d->date_fin ?? $d->date_debut)->toDateString();
+                $departement = $d->personnel?->departement;
 
                 return [
                     'id' => $d->id,
                     'collaborateur' => trim(($d->personnel?->prenom ?? '') . ' ' . ($d->personnel?->nom ?? '')),
                     'id_personnel' => (int) $d->id_personnel,
+                    'departement_id' => $departement?->id ? (int) $departement->id : null,
+                    'departement' => $departement?->libelle ?? 'Non rattaché',
                     'est_moi' => (int) $d->id_personnel === $idPersonnel,
                     'est_mon_interim' => (int) $d->id_interim === $idPersonnel,
                     'interim' => $d->interim ? trim($d->interim->prenom . ' ' . $d->interim->nom) : null,
@@ -425,11 +431,26 @@ class AbsenceController extends Controller
                     'heure_debut' => $d->heure_debut,
                     'heure_fin' => $d->heure_fin,
                     'passation' => $d->passation,
+                    'statut_code' => $d->statut?->code ?? 'EN_ATTENTE',
+                    'statut_libelle' => $d->statut?->libelle ?? 'En attente',
                 ];
             });
 
+        $departements = Departement::orderBy('libelle')
+            ->get(['id', 'libelle'])
+            ->map(fn ($dep) => [
+                'id' => (int) $dep->id,
+                'libelle' => $dep->libelle,
+            ]);
+
+        $statuts = StatutAbsence::whereIn('code', $codesStatuts)
+            ->orderBy('id')
+            ->get(['code', 'libelle']);
+
         return Inertia::render('Conges/CalendrierAbsences', [
             'absences' => $absences,
+            'departements' => $departements,
+            'statuts' => $statuts,
             'moisCourant' => $dateMois->format('Y-m'),
             'aujourdhui' => $aujourdhui,
         ]);
