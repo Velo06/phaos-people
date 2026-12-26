@@ -269,10 +269,19 @@ class DashboardController extends Controller
             ->filter(fn ($d) => (string) $d->statut_circuit === 'SIGNE_DIRECTION')
             ->count();
 
+        $lusCount = $docsEntrepriseCollab
+            ->filter(fn ($d) => !in_array((string) $d->statut_circuit, ['GENERE', 'EN_COURS'], true))
+            ->count();
+
+        $totalDocs = $docsEntrepriseCollab->count();
+        $lecturePct = $totalDocs > 0 ? (int) round(($lusCount / $totalDocs) * 100) : 0;
+
         $documentsSummary = [
             'a_lire_approuver_count' => $aLireApprouverCount,
             'signes_telechargeables_count' => $signesTelechargeablesCount,
-            'total_count' => $docsEntrepriseCollab->count(),
+            'total_count' => $totalDocs,
+            'lus_count' => $lusCount,
+            'lecture_pct' => $lecturePct,
         ];
 
         return Inertia::render('Dashboard/Collaborateur', [

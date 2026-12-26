@@ -12,7 +12,7 @@ class AdminUserSeeder extends Seeder
     {
         // 1. Récupérer l'ID du rôle "Administrateur Système" ou "RH"
         $roleId = DB::table('role')->where('libelle', 'Direction')->value('id');
-        $departementId = DB::table('departement')->where('libelle', 'Ressources Humaines')->value('id');
+        $departementId = DB::table('departement')->where('libelle', 'Administration et support')->value('id');
         $posteId = DB::table('poste')->where('libelle', 'Responsable RH')->value('id');
 
         // 2. Créer le profil personnel de l'admin

@@ -57,7 +57,7 @@ class DossierCollaborateurController extends Controller
             $totalFourni += min($existants, $requis);
         }
 
-        $pourcentage = $totalRequis > 0 ? (int) round(($totalFourni / $totalRequis) * 100) : 100;
+        $pourcentage = $totalRequis > 0 ? (int) round(($totalFourni / $totalRequis) * 100) : 0;
         $estComplet = $totalRequis > 0 && $totalFourni >= $totalRequis;
 
         return [
