@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
+import {
+    UserCheck,
+    UserX
+} from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
 
@@ -8,11 +12,14 @@ export default function Index({
     departements = [],
     postes = [],
     filters = {},
+    actifs = 0,
+    inactifs = 0
 }) {
     const [values, setValues] = useState({
         search: filters.search || '',
         departement_id: filters.departement_id || '',
         poste_id: filters.poste_id || '',
+        statut: filters.statut || '',
     });
 
     const appliquerFiltres = (nextValues) => {
@@ -36,6 +43,7 @@ export default function Index({
             search: '',
             departement_id: '',
             poste_id: '',
+            statut: '',
         };
         setValues(reset);
         router.get(route('collaborateurs.index'), {}, {
@@ -46,7 +54,7 @@ export default function Index({
     };
 
     const aFiltresActifs = Boolean(
-        values.search || values.departement_id || values.poste_id
+        values.search || values.departement_id || values.poste_id || values.statut
     );
 
     return (
@@ -84,7 +92,38 @@ export default function Index({
                     </form>
                 </div>
 
-                {/* Filtres Département & Poste */}
+                {/* Cartes de suivi */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div className="phaos-card flex items-center justify-between">
+                        <div>
+                            <span className="block text-xs text-slate-500">
+                                Personnels actifs
+                            </span>
+                            <span className="text-2xl font-bold text-emerald-700">
+                                {actifs}
+                            </span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-700">
+                            <UserCheck size={20} />
+                        </div>
+                    </div>
+
+                    <div className="phaos-card flex items-center justify-between">
+                        <div>
+                            <span className="block text-xs text-slate-500">
+                                Personnels inactifs
+                            </span>
+                            <span className="text-2xl font-bold text-slate-700">
+                                {inactifs}
+                            </span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-slate-100 text-slate-600">
+                            <UserX size={20} />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Filtres Département, Poste & Statut */}
                 <div className="phaos-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
                     <div>
                         <label className="phaos-label">Département</label>
@@ -126,7 +165,24 @@ export default function Index({
                         </select>
                     </div>
 
-                    <div className="sm:col-span-2 flex justify-end">
+                    <div>
+                        <label className="phaos-label">Statut</label>
+                        <select
+                            value={values.statut}
+                            onChange={(e) => {
+                                const next = { ...values, statut: e.target.value };
+                                setValues(next);
+                                appliquerFiltres(next);
+                            }}
+                            className="phaos-input text-xs"
+                        >
+                            <option value="">Tous les statuts</option>
+                            <option value="actif">Actif</option>
+                            <option value="inactif">Inactif</option>
+                        </select>
+                    </div>
+
+                    <div className="flex justify-end">
                         {aFiltresActifs && (
                             <button
                                 type="button"
@@ -148,6 +204,7 @@ export default function Index({
                                 <th className="py-3 px-4">Collaborateur</th>
                                 <th className="py-3 px-4">Poste & Département</th>
                                 <th className="py-3 px-4">Complétude dossier</th>
+                                <th className="py-3 px-4">Statut</th>
                                 <th className="py-3 px-4 text-right">Action</th>
                             </tr>
                         </thead>
@@ -195,6 +252,12 @@ export default function Index({
                                                     {collab.completude.totalFourni}/
                                                     {collab.completude.totalRequis}
                                                 </span>
+                                            </div>
+                                        </td>
+
+                                        <td className="py-3.5 px-4">
+                                            <div className="text-xs font-medium text-slate-700">
+                                                {collab.statut}
                                             </div>
                                         </td>
 

@@ -6,7 +6,7 @@ import "@/../css/collaborateur.css";
 
 export default function ComptesCollaborateurs({
     comptes = [],
-    stats = { total: 0, valides: 0, en_attente: 0, actifs: 0, inactifs: 0 },
+    stats = { total: 0, valides: 0, en_attente: 0 },
     filters = { search: "", validation: "tous" },
 }) {
     const [search, setSearch] = useState(filters.search || "");
@@ -102,34 +102,6 @@ export default function ComptesCollaborateurs({
                         </div>
                         <div className="p-2.5 rounded-xl bg-amber-50 text-amber-700">
                             <Clock size={20} />
-                        </div>
-                    </div>
-
-                    <div className="phaos-card flex items-center justify-between">
-                        <div>
-                            <span className="block text-xs text-slate-500">
-                                Comptes actifs
-                            </span>
-                            <span className="text-2xl font-bold text-emerald-700">
-                                {stats.actifs}
-                            </span>
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-700">
-                            <UserCheck size={20} />
-                        </div>
-                    </div>
-
-                    <div className="phaos-card flex items-center justify-between">
-                        <div>
-                            <span className="block text-xs text-slate-500">
-                                Comptes inactifs
-                            </span>
-                            <span className="text-2xl font-bold text-slate-700">
-                                {stats.inactifs}
-                            </span>
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-slate-100 text-slate-600">
-                            <UserX size={20} />
                         </div>
                     </div>
                 </div>

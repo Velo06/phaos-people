@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CategorieDocument;
+use App\Models\Utilisateur;
 use App\Models\DocumentCollaborateur;
 use App\Models\Personnel;
 use App\Models\TypeDocument;
@@ -163,6 +164,7 @@ class DossierCollaborateurController extends Controller
         $search = trim((string) $request->input('search', ''));
         $departementId = $request->input('departement_id');
         $posteId = $request->input('poste_id');
+        $statut = $request->input('statut');
 
         $query = Personnel::with(['posteActuel', 'departement', 'documents'])
             ->orderBy('nom')
@@ -188,6 +190,10 @@ class DossierCollaborateurController extends Controller
             $query->where('id_poste_actuel', (int) $posteId);
         }
 
+        if (in_array($statut, ['actif', 'inactif'], true)) {
+            $query->where('statut', $statut);
+        }
+
         $collaborateurs = $query->get()->map(function ($personnel) use ($typesObligatoires) {
             return [
                 'id' => $personnel->id,
@@ -206,6 +212,9 @@ class DossierCollaborateurController extends Controller
         $departements = \App\Models\Departement::orderBy('libelle')->get(['id', 'libelle']);
         $postes = \App\Models\Poste::orderBy('libelle')->get(['id', 'libelle']);
 
+        $totalActifs = Utilisateur::whereHas('personnel', fn ($pq) => $pq->where('statut', 'actif'))->count();
+        $totalInactifs = Utilisateur::whereHas('personnel', fn ($pq) => $pq->where('statut', 'inactif'))->count();
+
         return Inertia::render('Collaborateurs/Index', [
             'collaborateurs' => $collaborateurs,
             'departements' => $departements,
@@ -214,7 +223,10 @@ class DossierCollaborateurController extends Controller
                 'search' => $search,
                 'departement_id' => $departementId,
                 'poste_id' => $posteId,
+                'statut' => in_array($statut, ['actif', 'inactif'], true) ? $statut : '',
             ],
+            'actifs' => $totalActifs,
+            'inactifs' => $totalInactifs,
         ]);
     }
 

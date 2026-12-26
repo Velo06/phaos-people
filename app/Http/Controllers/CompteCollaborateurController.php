@@ -79,8 +79,6 @@ class CompteCollaborateurController extends Controller
         $totalComptes = Utilisateur::count();
         $totalValides = Utilisateur::whereNotNull('date_validation')->count();
         $totalEnAttente = Utilisateur::whereNull('date_validation')->count();
-        $totalActifs = Utilisateur::whereHas('personnel', fn ($pq) => $pq->where('statut', 'actif'))->count();
-        $totalInactifs = Utilisateur::whereHas('personnel', fn ($pq) => $pq->where('statut', 'inactif'))->count();
 
         return Inertia::render('RH/ComptesCollaborateurs', [
             'comptes' => $comptes,
@@ -88,8 +86,6 @@ class CompteCollaborateurController extends Controller
                 'total' => $totalComptes,
                 'valides' => $totalValides,
                 'en_attente' => $totalEnAttente,
-                'actifs' => $totalActifs,
-                'inactifs' => $totalInactifs,
             ],
             'filters' => [
                 'search' => $search,
