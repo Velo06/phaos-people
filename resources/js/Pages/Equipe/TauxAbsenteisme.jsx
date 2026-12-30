@@ -1,9 +1,9 @@
 import React from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Calendar, Filter, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Filter, RotateCcw } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import '@/../css/collaborateur.css';
 import GraphiqueAbsenteisme from '@/Components/GraphiqueAbsenteisme';
+import '@/../css/collaborateur.css';
 
 export default function TauxAbsenteisme({
     moisSelectionne = '',
@@ -12,11 +12,13 @@ export default function TauxAbsenteisme({
     typesAbsence = [],
     typesPermission = [],
     synthese = {},
+    resume = {},
     repartitionTypes = [],
     collaborateurs = [],
-    serieMensuelle = []
+    serieMensuelle = [],
 }) {
     const moisCourant = new Date().toISOString().slice(0, 7);
+    const moisActif = filtres.mois || moisSelectionne || moisCourant;
 
     const selectedTypeAbsence = typesAbsence.find(
         (t) => String(t.id) === String(filtres.type_absence_id || '')
@@ -31,16 +33,16 @@ export default function TauxAbsenteisme({
     );
 
     const aDesFiltresActifs = Boolean(
-        (moisSelectionne && moisSelectionne !== moisCourant) ||
+        (moisActif && moisActif !== moisCourant) ||
             filtres.type_absence_id ||
             filtres.type_permission_id
     );
 
     const appliquerFiltres = (nouveauxFiltres) => {
         router.get(
-            route('equipe.absenteisme'),
+            route(route().current()),
             {
-                mois: nouveauxFiltres.mois ?? moisSelectionne,
+                mois: nouveauxFiltres.mois ?? moisActif,
                 type_absence_id: nouveauxFiltres.type_absence_id ?? filtres.type_absence_id ?? '',
                 type_permission_id:
                     nouveauxFiltres.type_permission_id ?? filtres.type_permission_id ?? '',
@@ -64,7 +66,7 @@ export default function TauxAbsenteisme({
         );
 
         appliquerFiltres({
-            mois: moisSelectionne,
+            mois: moisActif,
             type_absence_id: nouvelId,
             type_permission_id: estPerm ? filtres.type_permission_id : '',
         });
@@ -72,7 +74,7 @@ export default function TauxAbsenteisme({
 
     const reinitialiserFiltres = () => {
         router.get(
-            route('equipe.absenteisme'),
+            route(route().current()),
             {
                 mois: moisCourant,
                 type_absence_id: '',
@@ -86,27 +88,33 @@ export default function TauxAbsenteisme({
         );
     };
 
+    const titreMois = resume.mois_libelle ?? moisLibelle ?? '';
+    const tauxGlobal = resume.taux_global ?? synthese.taux_global ?? 0;
+    const collaborateursAbsents =
+        resume.collaborateurs_absents ??
+        collaborateurs.filter(
+            (c) => Number(c.taux ?? c.taux_absenteisme ?? c.jours_absence ?? 0) > 0
+        ).length;
+
     return (
         <AuthenticatedLayout>
-            <Head title="Taux d'Absentéisme Équipe - PHAOS PEOPLE" />
+            <Head title="Analyse du Taux d'Absentéisme — Équipe" />
 
-            <div className="max-w-7xl mx-auto space-y-6 pb-12">
+            <div className="max-w-6xl mx-auto space-y-6 pb-12">
                 {/* En-tête */}
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4 gap-3">
                     <div>
                         <Link
-                            href={route('dashboard.chef')}
+                            href="/dashboard"
                             className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:underline mb-1"
                         >
                             <ArrowLeft size={13} />
                             <span>Retour au tableau de bord</span>
                         </Link>
-                        <h1 className="text-xl font-bold text-phaos-navy">
-                            Analyse du Taux d'Absentéisme de mon Équipe
+                        <h1 className="text-xl font-bold text-phaos-navy capitalize">
+                            Détail du Taux d'Absentéisme de mon Équipe
+                            {titreMois ? ` — ${titreMois}` : ''}
                         </h1>
-                        <p className="text-xs text-slate-500 capitalize">
-                            Période analysée : {moisLibelle} ({synthese.jours_ouvres_mois ?? 0} jours ouvrés)
-                        </p>
                     </div>
                 </div>
 
@@ -134,19 +142,16 @@ export default function TauxAbsenteisme({
                         {/* Mois */}
                         <div>
                             <label className="phaos-label">Période (Mois)</label>
-                            <div className="relative flex items-center">
-                                <Calendar size={14} className="text-slate-400 mr-2 shrink-0" />
-                                <input
-                                    type="month"
-                                    className="phaos-input text-xs"
-                                    value={moisSelectionne}
-                                    onChange={(e) => {
-                                        if (e.target.value) {
-                                            appliquerFiltres({ mois: e.target.value });
-                                        }
-                                    }}
-                                />
-                            </div>
+                            <input
+                                type="month"
+                                className="phaos-input text-xs"
+                                value={moisActif}
+                                onChange={(e) => {
+                                    if (e.target.value) {
+                                        appliquerFiltres({ mois: e.target.value });
+                                    }
+                                }}
+                            />
                         </div>
 
                         {/* Type d'absence */}
@@ -193,32 +198,18 @@ export default function TauxAbsenteisme({
                     </div>
                 </div>
 
-                {/* Synthèse du mois */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="phaos-card py-3.5 px-4">
-                        <div className="text-[11px] font-bold uppercase text-slate-400">
-                            Taux d'absentéisme global
+                {/* Indicateurs synthétiques */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="phaos-card">
+                        <span className="text-xs text-slate-500">Taux d'absentéisme filtré</span>
+                        <div className="text-2xl font-extrabold text-orange-600 mt-1">
+                            {tauxGlobal} %
                         </div>
+                    </div>
+                    <div className="phaos-card">
+                        <span className="text-xs text-slate-500">Collaborateurs concernés</span>
                         <div className="text-2xl font-extrabold text-phaos-navy mt-1">
-                            {synthese.taux_global ?? 0}%
-                        </div>
-                    </div>
-
-                    <div className="phaos-card py-3.5 px-4">
-                        <div className="text-[11px] font-bold uppercase text-slate-400">
-                            Jours d'absence validés
-                        </div>
-                        <div className="text-2xl font-extrabold text-amber-700 mt-1">
-                            {synthese.total_jours_absence ?? 0} j
-                        </div>
-                    </div>
-
-                    <div className="phaos-card py-3.5 px-4">
-                        <div className="text-[11px] font-bold uppercase text-slate-400">
-                            Volume théorique équipe
-                        </div>
-                        <div className="text-2xl font-extrabold text-slate-700 mt-1">
-                            {synthese.total_jours_ouvrables ?? 0} j
+                            {collaborateursAbsents}
                         </div>
                     </div>
                 </div>
@@ -240,64 +231,62 @@ export default function TauxAbsenteisme({
                     </div>
                 )}
 
-                {/* Graphique d'évolution sur 12 mois (équipe) */}
+                {/* Graphique 12 mois */}
                 <GraphiqueAbsenteisme
                     serie={serieMensuelle}
-                    moisActif={moisSelectionne}
+                    moisActif={moisActif}
                     onSelectMois={(nouveauMois) => appliquerFiltres({ mois: nouveauMois })}
                 />
 
-                {/* Détail par collaborateur */}
-                <div className="phaos-card p-0 overflow-hidden">
+                {/* Tableau détaillé par collaborateur */}
+                <div className="phaos-card overflow-x-auto">
                     {collaborateurs.length === 0 ? (
-                        <div className="py-12 text-center text-xs text-slate-500">
+                        <div className="py-10 text-center text-xs text-slate-500">
                             Aucun collaborateur rattaché à votre équipe.
                         </div>
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left border-collapse text-xs">
-                                <thead>
-                                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                                        <th className="py-3 px-4 font-bold">Collaborateur</th>
-                                        <th className="py-3 px-4 font-bold">Poste & Service</th>
-                                        <th className="py-3 px-4 font-bold w-48">Taux individuel</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                    {collaborateurs.map((c) => (
+                        <table className="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr className="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                                    <th className="py-2.5 pr-4">Collaborateur</th>
+                                    <th className="py-2.5 pr-4">Département</th>
+                                    <th className="py-2.5 text-right">Taux</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {collaborateurs.map((c) => {
+                                    const tauxCollab = c.taux ?? c.taux_absenteisme ?? 0;
+                                    const departementCollab = c.departement ?? c.service ?? '—';
+
+                                    return (
                                         <tr key={c.id} className="hover:bg-slate-50/70">
-                                            <td className="py-3.5 px-4 font-bold text-phaos-navy">
+                                            <td className="py-2.5 pr-4 font-semibold text-slate-800">
                                                 {c.nom_complet}
-                                            </td>
-                                            <td className="py-3.5 px-4 text-slate-600">
-                                                {c.poste} — {c.service}
-                                            </td>
-                                            <td className="py-3.5 px-4">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
-                                                        <div
-                                                            className={`h-full rounded-full ${
-                                                                c.taux_absenteisme > 20
-                                                                    ? 'bg-red-500'
-                                                                    : c.taux_absenteisme > 0
-                                                                      ? 'bg-amber-500'
-                                                                      : 'bg-emerald-500'
-                                                            }`}
-                                                            style={{
-                                                                width: `${Math.min(100, c.taux_absenteisme)}%`,
-                                                            }}
-                                                        />
-                                                    </div>
-                                                    <span className="font-bold text-slate-800 w-12 text-right">
-                                                        {c.taux_absenteisme}%
+                                                {c.matricule && (
+                                                    <span className="ml-2 text-[11px] font-normal text-slate-400">
+                                                        ({c.matricule})
                                                     </span>
-                                                </div>
+                                                )}
+                                            </td>
+                                            <td className="py-2.5 pr-4 text-slate-600">
+                                                {departementCollab}
+                                            </td>
+                                            <td className="py-2.5 text-right">
+                                                <span
+                                                    className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
+                                                        Number(tauxCollab) > 0
+                                                            ? 'bg-orange-50 text-orange-700 border border-orange-200'
+                                                            : 'bg-slate-100 text-slate-500'
+                                                    }`}
+                                                >
+                                                    {tauxCollab} %
+                                                </span>
                                             </td>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
                     )}
                 </div>
             </div>
