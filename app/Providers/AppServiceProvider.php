@@ -26,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+        \App\Models\Personnel::observe(\App\Observers\PersonnelObserver::class);
         Storage::extend('google', function ($app, $config) {
         $client = new GoogleClient();
         $client->setClientId($config['clientId']);

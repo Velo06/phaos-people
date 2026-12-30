@@ -311,4 +311,14 @@ Route::post('/direction/signature', [DossierCollaborateurController::class, 'enr
 Route::post('/collaborateurs/{idPersonnel}/documents/{idDocument}/signer-direction', [DossierCollaborateurController::class, 'signerDirection'])
     ->name('direction.documents.signer');
 
+Route::middleware(['auth'])->get('/hr/learning-results', function () {
+    return Inertia::render('ResultatsFormation', [ // adaptez le chemin si besoin
+        'results' => DB::table('resultats_formation as r')
+            ->join('personnel as p', 'p.matricule', '=', 'r.employee_id')
+            ->select('r.*', 'p.prenom', 'p.nom')
+            ->orderByDesc('r.updated_at')
+            ->paginate(25),
+    ]);
+});
+
 require __DIR__.'/auth.php';

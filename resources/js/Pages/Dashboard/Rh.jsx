@@ -91,7 +91,7 @@ export default function Rh({
                         </p>
                     </div>
 
-                    {peutValiderAbsences && (
+                    {/* {peutValiderAbsences && (
                         <div className="flex flex-wrap items-center gap-2">
                             <Link
                                 href={route('absences.validations.index')}
@@ -101,7 +101,7 @@ export default function Rh({
                                 <span>Validations absences ({a_valider_count})</span>
                             </Link>
                         </div>
-                    )}
+                    )} */}
                 </div>
 
                 {/* Cartes KPI principales cliquables */}

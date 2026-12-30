@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use App\Models\TypeDocument;
 use Illuminate\Support\Facades\DB;
+use Carbon\CarbonPeriod;
 
 class DashboardController extends Controller
 {
@@ -497,6 +498,27 @@ private function calculerEtatOnboarding(Personnel $personnel): array
     ];
 }
 
+private function compterJoursOuvrables(Carbon $debut, Carbon $fin): float|int
+    {
+        $d1 = $debut->copy()->startOfDay();
+        $d2 = $fin->copy()->startOfDay();
+
+        if ($d1->gt($d2)) {
+            return 0;
+        }
+
+        $jours = 0;
+
+        foreach (CarbonPeriod::create($d1, $d2) as $jour) {
+            // Exclut samedi (6) et dimanche (0)
+            if (!$jour->isWeekend()) {
+                $jours++;
+            }
+        }
+
+        return $jours;
+    }
+
     public function chefHierarchique()
     {
         $this->autoriserRoleDashboard(['MANAGER']);
@@ -544,6 +566,50 @@ private function calculerEtatOnboarding(Personnel $personnel): array
         $debutMois = Carbon::today()->startOfMonth();
         $finMois = Carbon::today()->endOfMonth();
         $statsAbsenteisme = $this->calculerStatsAbsenteismeEquipe($subordonneIds, $debutMois, $finMois);
+        // $subordonneIds : IDs des subordonnés actifs (statut = 'actif') du chef hiérarchique
+        $effectifEquipe = count($subordonneIds);
+        $serieMensuelle = [];
+
+        for ($i = 11; $i >= 0; $i--) {
+            $mDebut = $debutMois->copy()->subMonths($i)->startOfMonth();
+            $mFin = $mDebut->copy()->endOfMonth();
+            $joursOuvresM = $this->compterJoursOuvrables($mDebut, $mFin);
+            $denomM = $effectifEquipe * $joursOuvresM;
+
+            $joursM = 0.0;
+            if ($effectifEquipe > 0 && $joursOuvresM > 0) {
+                $qM = DemandeAbsence::whereIn('id_personnel', $subordonneIds)
+                    ->whereHas('statut', fn ($q) => $q->whereIn('code', ['VALIDE', 'APPROUVEE', 'ACCEPTEE']))
+                    ->where('date_debut', '<=', $mFin->toDateString())
+                    ->where(function ($q) use ($mDebut) {
+                        $q->where('date_fin', '>=', $mDebut->toDateString())
+                            ->orWhere(fn ($sub) => $sub->whereNull('date_fin')->where('date_debut', '>=', $mDebut->toDateString()));
+                    });
+
+                if (!empty($typeAbsenceId)) {
+                    $qM->where('id_type_absence', (int) $typeAbsenceId);
+                }
+
+                if (!empty($typePermissionId)) {
+                    $qM->where('id_type_permission', (int) $typePermissionId);
+                }
+
+                $joursM = (float) $qM->get()->sum(function ($abs) use ($mDebut, $mFin) {
+                    $d1 = Carbon::parse($abs->date_debut)->startOfDay()->max($mDebut);
+                    $d2 = Carbon::parse($abs->date_fin ?? $abs->date_debut)->startOfDay()->min($mFin);
+                    return $d2->gte($d1) ? $this->compterJoursOuvrables($d1, $d2) : 0;
+                });
+            }
+
+            $tauxM = $denomM > 0 ? round(($joursM / $denomM) * 100, 2) : 0.0;
+
+            $serieMensuelle[] = [
+                'mois' => $mDebut->format('Y-m'),
+                'label' => $mDebut->translatedFormat('M. Y'),
+                'jours_absence' => $joursM,
+                'taux' => $tauxM,
+            ];
+        }
 
         return Inertia::render('Dashboard/ChefHierarchique', [
             'chef' => [
@@ -576,6 +642,7 @@ private function calculerEtatOnboarding(Personnel $personnel): array
                 'jours_ouvrables_equipe' => $statsAbsenteisme['jours_ouvrables_equipe'],
                 'collaborateurs_absents_count' => $statsAbsenteisme['collaborateurs_concernes'],
             ],
+            'serieMensuelle' => $serieMensuelle
         ]);
     }
 

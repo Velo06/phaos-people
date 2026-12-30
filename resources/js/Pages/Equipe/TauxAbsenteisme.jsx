@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, Calendar, Filter, RotateCcw } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import '@/../css/collaborateur.css';
+import GraphiqueAbsenteisme from '@/Components/GraphiqueAbsenteisme';
 
 export default function TauxAbsenteisme({
     moisSelectionne = '',
@@ -13,6 +14,7 @@ export default function TauxAbsenteisme({
     synthese = {},
     repartitionTypes = [],
     collaborateurs = [],
+    serieMensuelle = []
 }) {
     const moisCourant = new Date().toISOString().slice(0, 7);
 
@@ -238,6 +240,13 @@ export default function TauxAbsenteisme({
                     </div>
                 )}
 
+                {/* Graphique d'évolution sur 12 mois (équipe) */}
+                <GraphiqueAbsenteisme
+                    serie={serieMensuelle}
+                    moisActif={moisSelectionne}
+                    onSelectMois={(nouveauMois) => appliquerFiltres({ mois: nouveauMois })}
+                />
+
                 {/* Détail par collaborateur */}
                 <div className="phaos-card p-0 overflow-hidden">
                     {collaborateurs.length === 0 ? (
@@ -251,8 +260,6 @@ export default function TauxAbsenteisme({
                                     <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                                         <th className="py-3 px-4 font-bold">Collaborateur</th>
                                         <th className="py-3 px-4 font-bold">Poste & Service</th>
-                                        <th className="py-3 px-4 font-bold text-right">Jours ouvrés</th>
-                                        <th className="py-3 px-4 font-bold text-right">Jours d'absence</th>
                                         <th className="py-3 px-4 font-bold w-48">Taux individuel</th>
                                     </tr>
                                 </thead>
@@ -264,12 +271,6 @@ export default function TauxAbsenteisme({
                                             </td>
                                             <td className="py-3.5 px-4 text-slate-600">
                                                 {c.poste} — {c.service}
-                                            </td>
-                                            <td className="py-3.5 px-4 text-right text-slate-600">
-                                                {c.jours_ouvrables} j
-                                            </td>
-                                            <td className="py-3.5 px-4 text-right font-bold text-slate-800">
-                                                {c.jours_absence} j
                                             </td>
                                             <td className="py-3.5 px-4">
                                                 <div className="flex items-center gap-2">

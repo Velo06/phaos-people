@@ -203,9 +203,6 @@ export default function ChefHierarchique({
                             <span className="text-3xl font-extrabold text-phaos-navy">
                                 {taux_absenteisme}%
                             </span>
-                            <span className="text-[11px] font-semibold text-slate-500">
-                                {jours_absence_total}j / {jours_ouvrables_equipe}j ouvrés
-                            </span>
                         </div>
 
                         <div className="flex items-center justify-between text-[11px]">

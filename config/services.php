@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'academy' => [
+        'webhook_url' => env('ACADEMY_WEBHOOK_URL'),
+        'webhook_secret' => env('ACADEMY_WEBHOOK_SECRET'),
+    ],
+
 ];

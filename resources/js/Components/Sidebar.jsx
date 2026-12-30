@@ -99,6 +99,14 @@ const Sidebar = React.memo(({ authUser }) => {
                         </div>
                     )}
 
+                    {(role === 'RH' || role === 'Direction') && (
+                        <div className="pt-2">
+                            <Link href="/hr/learning-results" className={getLinkClass('/hr/learning-results')}>
+                                <span>Suivi des formations</span>
+                            </Link>
+                        </div>
+                    )}
+
                     {(role === 'Chef Hiérarchique') && (
                         <div className="pt-2">
                             <Link href="/equipe/mes-collaborateurs" className={getLinkClass('/equipe/mes-collaborateurs')}>

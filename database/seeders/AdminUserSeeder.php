@@ -16,25 +16,25 @@ class AdminUserSeeder extends Seeder
         $posteId = DB::table('poste')->where('libelle', 'Responsable RH')->value('id');
 
         // 2. Créer le profil personnel de l'admin
-        // $personnelId = DB::table('personnel')->insertGetId([
-        //     'nom' => 'Admin',
-        //     'prenom' => 'PHAOS',
-        //     'matricule' => 'PHAOS-0001',
-        //     'email_pro' => 'rh@phaos.mg',
-        //     'statut' => 'actif',
-        //     'id_departement' => $departementId,
-        //     'id_poste_actuel' => $posteId,
-        //     'date_entree' => now(),
-        // ]);
+        $personnelId = DB::table('personnel')->insertGetId([
+            'nom' => 'Admin',
+            'prenom' => 'PHAOS',
+            'matricule' => 'PHAOS-0001',
+            'email_pro' => 'rh@phaos.mg',
+            'statut' => 'actif',
+            'id_departement' => $departementId,
+            'id_poste_actuel' => $posteId,
+            'date_entree' => now(),
+        ]);
 
-        // // 3. Créer le compte utilisateur associé (pour l'authentification)
-        // DB::table('utilisateur')->insert([
-        //     'id_personnel' => $personnelId,
-        //     'id_role' => $roleId,
-        //     'login' => 'admin.phaos',
-        //     'mdp' => Hash::make('Password123!'), // Mot de passe par défaut modifiable
-        //     'date_validation' => now(),
-        // ]);
+        // 3. Créer le compte utilisateur associé (pour l'authentification)
+        DB::table('utilisateur')->insert([
+            'id_personnel' => $personnelId,
+            'id_role' => $roleId,
+            'login' => 'admin.phaos',
+            'mdp' => Hash::make('Password123!'), // Mot de passe par défaut modifiable
+            'date_validation' => now(),
+        ]);
 
         $role = DB::Table('role')->where('libelle', 'RH')->value('id');
         $personnel = DB::table('personnel')->insertGetId([
